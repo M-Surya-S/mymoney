@@ -5,8 +5,8 @@ import { requireAuth } from "@/lib/auth";
 import { todayInWITA } from "@/lib/date";
 import { readForm, serviceErrorState, validationErrorState, type FormState } from "@/lib/form-state";
 import { formatRupiah } from "@/lib/money";
-import { createIncomeExpense } from "@/lib/services/transactions";
-import { IncomeExpenseSchema } from "@/lib/validation/transaction";
+import { createIncomeExpense, createTransfer } from "@/lib/services/transactions";
+import { IncomeExpenseSchema, TransferSchema } from "@/lib/validation/transaction";
 
 const FIELDS = ["type", "amount", "accountId", "categoryId", "date", "note"] as const;
 
@@ -29,5 +29,31 @@ export async function createIncomeExpenseAction(
     savedId: result.id,
     // Jenis, akun, dan tanggal dipertahankan untuk mencatat berikutnya.
     values: { type: values.type, accountId: values.accountId, date: values.date },
+  };
+}
+
+const TRANSFER_FIELDS = ["amount", "fromAccountId", "toAccountId", "fee", "date", "note"] as const;
+
+export async function createTransferAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAuth();
+  const values = readForm(formData, TRANSFER_FIELDS);
+  const parsed = TransferSchema.safeParse(values);
+  if (!parsed.success) return validationErrorState(parsed.error, values);
+
+  const result = await createTransfer(parsed.data, { today: todayInWITA() });
+  if (!result.ok) return serviceErrorState(result, values);
+
+  revalidatePath("/", "layout");
+  const { amount, fee } = parsed.data;
+  return {
+    success:
+      `Transfer ${formatRupiah(amount)} tersimpan` +
+      (fee > 0 ? `, dengan biaya admin ${formatRupiah(fee)}.` : "."),
+    savedId: result.id,
+    // Akun asal, akun tujuan, dan tanggal dipertahankan.
+    values: { fromAccountId: values.fromAccountId, toAccountId: values.toAccountId, date: values.date },
   };
 }

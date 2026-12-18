@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/auth";
 import { todayInWITA } from "@/lib/date";
 import { listAccounts } from "@/lib/services/accounts";
 import { listCategories } from "@/lib/services/categories";
-import { IncomeExpenseForm } from "./income-expense-form";
+import { CatatForms } from "./catat-forms";
 
 export const metadata: Metadata = { title: "Catat · MyMoney" };
 
@@ -27,7 +27,7 @@ async function CatatForm() {
   // Hanya data yang dibutuhkan form yang dikirim ke Client Component,
   // dan akun/pos yang diarsipkan tidak ditampilkan.
   return (
-    <IncomeExpenseForm
+    <CatatForms
       accounts={accounts
         .filter((a) => !a.archivedAt)
         .map(({ id, name, type }) => ({ id, name, type }))}

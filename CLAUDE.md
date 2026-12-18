@@ -35,7 +35,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
    - 4a. Validasi Zod + service simpan pemasukan/pengeluaran (cek pos sesuai jenis, akun/pos tidak diarsipkan) + tes DB. Tanpa UI. (selesai)
    - 4b. Halaman `/catat`: form pemasukan dan pengeluaran (pilih jenis, nominal, akun, pos, tanggal default hari ini WITA, catatan). (selesai)
    - 4c. Service transfer + biaya admin opsional: transfer dan expense biaya admin (pos "Biaya admin", akun asal, `parent_id`) disimpan dalam satu DB transaction + tes DB (berhasil bersama, gagal bersama). (selesai) Pos Biaya admin dicari lewat `categories.slug = 'admin_fee'`, bukan nama; pos dengan slug tidak bisa diarsipkan/dihapus.
-   - 4d. Form transfer di `/catat` (akun asal, akun tujuan berbeda, biaya admin opsional).
+   - 4d. Form transfer di `/catat` (akun asal, akun tujuan berbeda, biaya admin opsional). (selesai)
 5. Dasbor (F5).
 6. Riwayat: filter, edit, hapus (F6).
 7. Tombol cepat (F4).
