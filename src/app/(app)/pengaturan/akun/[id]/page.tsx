@@ -10,6 +10,7 @@ import { ArchiveButton } from "@/components/archive-button";
 import { DeleteButton } from "@/components/delete-button";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth";
+import { todayInWITA } from "@/lib/date";
 import { getAccount, getAccountUsage } from "@/lib/services/accounts";
 import { AccountForm } from "../account-form";
 
@@ -48,6 +49,7 @@ async function EditAccount({ params }: { params: Promise<{ id: string }> }) {
           openingAmount: String(Math.abs(account.openingBalance)),
           openingDate: account.openingDate,
         }}
+        today={todayInWITA()}
         submitLabel="Simpan perubahan"
       />
 

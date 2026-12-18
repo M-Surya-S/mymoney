@@ -9,6 +9,10 @@ export type FormState = {
   message?: string;
   /** Isian terakhir, supaya form tidak kosong lagi saat ada error. */
   values?: Record<string, string>;
+  /** Pesan berhasil, untuk form yang tetap terbuka setelah menyimpan. */
+  success?: string;
+  /** id data yang baru disimpan; dipakai sebagai `key` untuk mengosongkan form. */
+  savedId?: number;
 };
 
 export function readForm<K extends string>(formData: FormData, keys: readonly K[]) {

@@ -1,11 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { DatePicker } from "@/components/date-picker";
 import { FormField, invalidProps } from "@/components/form-field";
+import { FormSelect } from "@/components/form-select";
 import { MoneyInput } from "@/components/money-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ACCOUNT_TYPES, type AccountType } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { ACCOUNT_TYPE_LABELS } from "@/lib/labels";
@@ -22,10 +23,12 @@ type Props = {
   // Server Action dikirim dari Server Component sebagai prop.
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial: AccountFormValues;
+  /** Hari ini (WITA) dari server, untuk pemilih tanggal. */
+  today: string;
   submitLabel: string;
 };
 
-export function AccountForm({ action, initial, submitLabel }: Props) {
+export function AccountForm({ action, initial, today, submitLabel }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   // Jenis akun disimpan di state karena label nominal ikut berubah.
   const [type, setType] = useState<string>(state.values?.type ?? initial.type);
@@ -42,26 +45,22 @@ export function AccountForm({ action, initial, submitLabel }: Props) {
           defaultValue={values.name}
           maxLength={50}
           required
-          className="h-10"
+          className="h-11"
           {...invalidProps("name", errors.name)}
         />
       </FormField>
 
       <FormField id="type" label="Jenis" errors={errors.type}>
-        <NativeSelect
+        <FormSelect
           id="type"
           name="type"
+          placeholder="Pilih jenis"
           value={type}
-          onChange={(e) => setType(e.target.value)}
-          className="w-full [&_select]:h-10"
+          onValueChange={setType}
+          required
+          options={ACCOUNT_TYPES.map((t) => ({ value: t, label: ACCOUNT_TYPE_LABELS[t] }))}
           {...invalidProps("type", errors.type)}
-        >
-          {ACCOUNT_TYPES.map((t) => (
-            <NativeSelectOption key={t} value={t}>
-              {ACCOUNT_TYPE_LABELS[t]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       </FormField>
 
       <FormField
@@ -75,7 +74,7 @@ export function AccountForm({ action, initial, submitLabel }: Props) {
           name="openingAmount"
           defaultValue={values.openingAmount}
           required
-          className="h-10"
+          className="h-11"
           {...invalidProps("openingAmount", errors.openingAmount)}
         />
       </FormField>
@@ -86,13 +85,12 @@ export function AccountForm({ action, initial, submitLabel }: Props) {
         hint="Transaksi dihitung mulai tanggal ini."
         errors={errors.openingDate}
       >
-        <Input
+        <DatePicker
           id="openingDate"
           name="openingDate"
-          type="date"
           defaultValue={values.openingDate}
-          required
-          className="h-10"
+          today={today}
+          max={today}
           {...invalidProps("openingDate", errors.openingDate)}
         />
       </FormField>

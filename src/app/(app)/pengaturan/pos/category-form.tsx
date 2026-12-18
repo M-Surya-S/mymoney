@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import { FormField, invalidProps } from "@/components/form-field";
+import { FormSelect } from "@/components/form-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { CATEGORY_KINDS, type CategoryKind } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { CATEGORY_KIND_LABELS } from "@/lib/labels";
@@ -31,26 +31,22 @@ export function CategoryForm({ action, initial, kindEditable, submitLabel }: Pro
           defaultValue={values.name}
           maxLength={50}
           required
-          className="h-10"
+          className="h-11"
           {...invalidProps("name", errors.name)}
         />
       </FormField>
 
       {kindEditable ? (
         <FormField id="kind" label="Jenis" errors={errors.kind}>
-          <NativeSelect
+          <FormSelect
             id="kind"
             name="kind"
+            placeholder="Pilih jenis"
             defaultValue={values.kind}
-            className="w-full [&_select]:h-10"
+            required
+            options={CATEGORY_KINDS.map((k) => ({ value: k, label: CATEGORY_KIND_LABELS[k] }))}
             {...invalidProps("kind", errors.kind)}
-          >
-            {CATEGORY_KINDS.map((k) => (
-              <NativeSelectOption key={k} value={k}>
-                {CATEGORY_KIND_LABELS[k]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </FormField>
       ) : (
         <div className="flex flex-col gap-1">

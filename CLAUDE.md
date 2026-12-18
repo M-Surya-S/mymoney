@@ -33,7 +33,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 3. Akun dan Pos (F1, F2). (selesai)
 4. Transaksi dan transfer dengan biaya admin (F3), dipecah jadi sub-tahap:
    - 4a. Validasi Zod + service simpan pemasukan/pengeluaran (cek pos sesuai jenis, akun/pos tidak diarsipkan) + tes DB. Tanpa UI. (selesai)
-   - 4b. Halaman `/catat`: form pemasukan dan pengeluaran (pilih jenis, nominal, akun, pos, tanggal default hari ini WITA, catatan).
+   - 4b. Halaman `/catat`: form pemasukan dan pengeluaran (pilih jenis, nominal, akun, pos, tanggal default hari ini WITA, catatan). (selesai)
    - 4c. Service transfer + biaya admin opsional: transfer dan expense biaya admin (pos "Biaya admin", akun asal, `parent_id`) disimpan dalam satu DB transaction + tes DB (berhasil bersama, gagal bersama).
    - 4d. Form transfer di `/catat` (akun asal, akun tujuan berbeda, biaya admin opsional).
 5. Dasbor (F5).

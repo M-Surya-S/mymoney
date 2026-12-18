@@ -1,8 +1,50 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
+import { requireAuth } from "@/lib/auth";
+import { todayInWITA } from "@/lib/date";
+import { listAccounts } from "@/lib/services/accounts";
+import { listCategories } from "@/lib/services/categories";
+import { IncomeExpenseForm } from "./income-expense-form";
 
 export const metadata: Metadata = { title: "Catat · MyMoney" };
 
 export default function CatatPage() {
-  return <PageHeader title="Catat" description="Form transaksi akan tampil di sini (tahap 4)." />;
+  return (
+    <>
+      <PageHeader title="Catat" />
+      <Suspense fallback={<FormSkeleton />}>
+        <CatatForm />
+      </Suspense>
+    </>
+  );
+}
+
+async function CatatForm() {
+  await requireAuth();
+  const [accounts, categories] = await Promise.all([listAccounts(), listCategories()]);
+
+  // Hanya data yang dibutuhkan form yang dikirim ke Client Component,
+  // dan akun/pos yang diarsipkan tidak ditampilkan.
+  return (
+    <IncomeExpenseForm
+      accounts={accounts
+        .filter((a) => !a.archivedAt)
+        .map(({ id, name, type }) => ({ id, name, type }))}
+      categories={categories
+        .filter((c) => !c.archivedAt)
+        .map(({ id, name, kind }) => ({ id, name, kind }))}
+      today={todayInWITA()}
+    />
+  );
+}
+
+function FormSkeleton() {
+  return (
+    <div className="flex flex-col gap-5" aria-hidden>
+      {[40, 48, 44, 44, 44].map((h, i) => (
+        <div key={i} className="animate-pulse rounded-lg bg-muted" style={{ height: h }} />
+      ))}
+    </div>
+  );
 }

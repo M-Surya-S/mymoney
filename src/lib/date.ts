@@ -29,6 +29,12 @@ const displayDateFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "UTC",
 });
 
+/** Geser tanggal "YYYY-MM-DD" sebanyak n hari (boleh negatif). */
+export function addDays(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 /** "2026-12-18" -> "18 Des 2026" */
 export function formatTanggal(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);

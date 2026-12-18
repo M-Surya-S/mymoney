@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatTanggal, isValidIsoDate, todayInWITA } from "./date";
+import { addDays, formatTanggal, isValidIsoDate, todayInWITA } from "./date";
+
+describe("addDays", () => {
+  it("menambah/mengurangi hari, termasuk lintas bulan dan tahun", () => {
+    expect(addDays("2026-12-18", -1)).toBe("2026-12-17");
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+  });
+});
 
 describe("formatTanggal", () => {
   it("memakai format tanggal Indonesia", () => {

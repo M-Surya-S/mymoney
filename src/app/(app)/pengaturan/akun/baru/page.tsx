@@ -27,6 +27,7 @@ async function NewAccountForm() {
     <AccountForm
       action={createAccountAction}
       initial={{ name: "", type: "bank", openingAmount: "0", openingDate: todayInWITA() }}
+      today={todayInWITA()}
       submitLabel="Simpan akun"
     />
   );
