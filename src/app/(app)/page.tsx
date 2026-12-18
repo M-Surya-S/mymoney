@@ -3,21 +3,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import {
   ArrowDownLeft,
-  ArrowLeftRight,
   ArrowUpRight,
   Banknote,
   CreditCard,
   Landmark,
-  SlidersHorizontal,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { Collapsible } from "@/components/collapsible";
-import { ListItem, ListSection } from "@/components/list";
+import { ListSection } from "@/components/list";
 import { PageHeader } from "@/components/page-header";
+import { TransactionRow } from "@/components/transaction-row";
 import { ACCOUNT_TYPES, type AccountType } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
-import { formatBulan, formatTanggal, todayInWITA } from "@/lib/date";
+import { formatBulan, todayInWITA } from "@/lib/date";
 import { ACCOUNT_TYPE_LABELS } from "@/lib/labels";
 import { formatRupiah } from "@/lib/money";
 import { listCategories } from "@/lib/services/categories";
@@ -26,7 +25,6 @@ import {
   getMonthSummary,
   getRecentTransactions,
   summarizeBalances,
-  type RecentTransaction,
 } from "@/lib/services/dashboard";
 import { cn } from "@/lib/utils";
 import { ExpenseDonut, type DonutSegment } from "./expense-donut";
@@ -163,7 +161,7 @@ async function Dashboard() {
         {recent.length === 0 ? (
           <li className="px-4 py-3 text-sm text-muted-foreground">Belum ada transaksi.</li>
         ) : (
-          recent.map((t) => <RecentRow key={t.id} t={t} />)
+          recent.map((t) => <TransactionRow key={t.id} t={t} />)
         )}
       </ListSection>
     </div>
@@ -256,49 +254,6 @@ function ExpenseBreakdown({
       {/* Client Component: hanya bagian interaktif ini yang mengirim JavaScript ke browser. */}
       <ExpenseDonut segments={shown} total={total} />
     </div>
-  );
-}
-
-const TX_STYLE = {
-  income: { icon: ArrowDownLeft, className: "bg-emerald-100 text-emerald-700" },
-  expense: { icon: ArrowUpRight, className: "bg-red-100 text-red-600" },
-  transfer: { icon: ArrowLeftRight, className: "bg-sky-100 text-sky-700" },
-  adjustment: { icon: SlidersHorizontal, className: "bg-muted text-muted-foreground" },
-} as const;
-
-function RecentRow({ t }: { t: RecentTransaction }) {
-  const title =
-    t.type === "transfer" ? "Transfer" : t.type === "adjustment" ? "Penyesuaian saldo" : t.categoryName;
-  const where = t.type === "transfer" ? `${t.accountName} → ${t.toAccountName}` : t.accountName;
-  const subtitle = [where, formatTanggal(t.date), t.note].filter(Boolean).join(" · ");
-  const { icon: Icon, className } = TX_STYLE[t.type];
-
-  // Tanda nominal: pemasukan +, pengeluaran −, transfer tanpa tanda (hanya pindah akun).
-  const amount =
-    t.type === "income" ? (
-      <span className="font-medium text-emerald-700">+{formatRupiah(t.amount)}</span>
-    ) : t.type === "expense" ? (
-      <span className="font-medium">{formatRupiah(-t.amount)}</span>
-    ) : t.type === "adjustment" ? (
-      <span className="text-muted-foreground">
-        {t.amount > 0 ? "+" : ""}
-        {formatRupiah(t.amount)}
-      </span>
-    ) : (
-      <span className="text-muted-foreground">{formatRupiah(t.amount)}</span>
-    );
-
-  return (
-    <ListItem
-      leading={
-        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", className)}>
-          <Icon className="size-4" aria-hidden />
-        </span>
-      }
-      title={title}
-      subtitle={subtitle}
-      trailing={amount}
-    />
   );
 }
 

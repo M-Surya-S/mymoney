@@ -1,6 +1,5 @@
 import "server-only";
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/mysql-core";
 import { db } from "@/db";
 import { accounts, categories, transactions } from "@/db/schema";
 import { monthRange } from "@/lib/date";
@@ -97,29 +96,5 @@ export async function getMonthSummary(today: string) {
   };
 }
 
-// Tabel accounts dipakai dua kali dalam satu query (akun asal dan tujuan),
-// jadi yang kedua diberi nama lain lewat alias.
-const toAccounts = alias(accounts, "to_accounts");
-
-/** Transaksi terbaru (tanggal lalu id menurun) beserta nama akun dan pos. */
-export function getRecentTransactions(limit: number) {
-  return db
-    .select({
-      id: transactions.id,
-      date: transactions.date,
-      type: transactions.type,
-      amount: transactions.amount,
-      note: transactions.note,
-      accountName: accounts.name,
-      toAccountName: toAccounts.name,
-      categoryName: categories.name,
-    })
-    .from(transactions)
-    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-    .leftJoin(toAccounts, eq(toAccounts.id, transactions.toAccountId))
-    .leftJoin(categories, eq(categories.id, transactions.categoryId))
-    .orderBy(desc(transactions.date), desc(transactions.id))
-    .limit(limit);
-}
-
-export type RecentTransaction = Awaited<ReturnType<typeof getRecentTransactions>>[number];
+// Daftar transaksi terbaru memakai query yang sama dengan halaman Riwayat.
+export { getRecentTransactions, type TransactionRow as RecentTransaction } from "./transaction-list";

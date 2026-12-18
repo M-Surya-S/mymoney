@@ -29,6 +29,8 @@ type Props = {
   className?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
+  /** Untuk dropdown tanpa <label> yang terlihat, misalnya filter. */
+  "aria-label"?: string;
 };
 
 /**

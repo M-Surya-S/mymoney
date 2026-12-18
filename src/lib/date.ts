@@ -60,3 +60,17 @@ export function formatBulan(isoDate: string): string {
   const [y, m] = isoDate.split("-").map(Number);
   return monthFormatter.format(new Date(Date.UTC(y, m - 1, 1)));
 }
+
+/** Geser bulan "YYYY-MM" sebanyak n bulan (boleh negatif). */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
+
+const dayFormatter = new Intl.DateTimeFormat("id-ID", { weekday: "long", timeZone: "UTC" });
+
+/** "2026-12-18" -> "Jumat, 18 Des 2026" */
+export function formatHari(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return `${dayFormatter.format(new Date(Date.UTC(y, m - 1, d)))}, ${formatTanggal(isoDate)}`;
+}

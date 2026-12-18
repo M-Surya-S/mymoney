@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatBulan, formatTanggal, isValidIsoDate, monthRange, todayInWITA } from "./date";
+import {
+  addDays,
+  addMonths,
+  formatBulan,
+  formatHari,
+  formatTanggal,
+  isValidIsoDate,
+  monthRange,
+  todayInWITA,
+} from "./date";
 
 describe("addDays", () => {
   it("menambah/mengurangi hari, termasuk lintas bulan dan tahun", () => {
@@ -45,5 +54,18 @@ describe("monthRange", () => {
 describe("formatBulan", () => {
   it("nama bulan dalam bahasa Indonesia", () => {
     expect(formatBulan("2026-12-18")).toBe("Desember 2026");
+  });
+});
+
+describe("addMonths", () => {
+  it("menggeser bulan 'YYYY-MM', termasuk pergantian tahun", () => {
+    expect(addMonths("2026-12", 1)).toBe("2027-01");
+    expect(addMonths("2026-01", -1)).toBe("2025-12");
+  });
+});
+
+describe("formatHari", () => {
+  it("nama hari + tanggal", () => {
+    expect(formatHari("2026-12-18")).toBe("Jumat, 18 Des 2026");
   });
 });

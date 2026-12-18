@@ -37,7 +37,10 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
    - 4c. Service transfer + biaya admin opsional: transfer dan expense biaya admin (pos "Biaya admin", akun asal, `parent_id`) disimpan dalam satu DB transaction + tes DB (berhasil bersama, gagal bersama). (selesai) Pos Biaya admin dicari lewat `categories.slug = 'admin_fee'`, bukan nama; pos dengan slug tidak bisa diarsipkan/dihapus.
    - 4d. Form transfer di `/catat` (akun asal, akun tujuan berbeda, biaya admin opsional). (selesai)
 5. Dasbor (F5). (selesai)
-6. Riwayat: filter, edit, hapus (F6).
+6. Riwayat: filter, edit, hapus (F6), dipecah jadi sub-tahap:
+   - 6a. Daftar riwayat per tanggal + filter bulan, akun, pos, jenis (filter disimpan di URL). (selesai)
+   - 6b. Hapus transaksi dengan konfirmasi; menghapus transfer ikut menghapus biaya admin tertaut.
+   - 6c. Edit transaksi (pemasukan/pengeluaran dan transfer beserta biaya admin).
 7. Tombol cepat (F4).
 8. Penutup: ekspor CSV, penyesuaian saldo, README, dan pengamanan akhir:
    - Aktifkan lagi batas percobaan login di semua environment, termasuk `next dev`: maksimal 5 kali gagal dalam 15 menit. Hapus pengecualian `rateLimitEnabled` di `src/app/actions/auth.ts`.
