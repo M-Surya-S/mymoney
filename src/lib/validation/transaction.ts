@@ -67,3 +67,22 @@ export const TransferSchema = z
   });
 
 export type TransferInput = z.output<typeof TransferSchema>;
+
+/**
+ * Penyesuaian saldo: pengguna mengisi saldo asli sekarang (boleh 0).
+ * Untuk paylater isiannya sisa utang (positif), sama seperti saldo awal;
+ * tanda negatifnya diberikan oleh service sesuai jenis akun.
+ */
+export const AdjustmentSchema = z.object({
+  actualAmount: z.string().transform((value, ctx) => {
+    const amount = parseRupiah(value);
+    if (amount === null) {
+      ctx.addIssue({ code: "custom", message: "Nominal tidak valid. Contoh: 250.000" });
+      return z.NEVER;
+    }
+    return amount;
+  }),
+  note,
+});
+
+export type AdjustmentInput = z.output<typeof AdjustmentSchema>;

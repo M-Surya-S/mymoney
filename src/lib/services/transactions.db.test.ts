@@ -5,12 +5,14 @@ import { ADMIN_FEE_SLUG, accounts, categories, transactions } from "@/db/schema"
 import { calculateBalance } from "@/lib/balance";
 import { resetDb } from "@/test/db";
 import {
+  createAdjustment,
   createIncomeExpense,
   createTransfer,
   deleteTransaction,
   updateIncomeExpense,
   updateTransfer,
 } from "./transactions";
+import { getAccountBalance } from "./dashboard";
 
 const TODAY = "2026-12-18";
 
@@ -421,5 +423,57 @@ describe("updateTransfer", () => {
     const other = await createIncomeExpense(expense(), { today: TODAY });
     if (!other.ok) throw new Error("gagal membuat data tes");
     expect(await updateTransfer(other.id, transfer(0), { today: TODAY })).toMatchObject({ ok: false });
+  });
+});
+
+describe("createAdjustment", () => {
+  const balance = async (id: number) => (await getAccountBalance(id))!;
+
+  it("mencatat selisih saldo asli dan saldo aplikasi, bertanggal hari ini", async () => {
+    await db.update(accounts).set({ openingBalance: 100_000 }).where(eq(accounts.id, mandiri));
+    await createIncomeExpense(expense(), { today: TODAY }); // −25.000 → 75.000
+
+    const result = await createAdjustment(mandiri, { actualAmount: 70_000, note: null }, { today: TODAY });
+    expect(result).toMatchObject({ ok: true, delta: -5_000 });
+    expect(await balance(mandiri)).toBe(70_000);
+
+    const [row] = await db.select().from(transactions).where(eq(transactions.type, "adjustment"));
+    expect(row).toMatchObject({ amount: -5_000, accountId: mandiri, categoryId: null, date: TODAY });
+  });
+
+  it("paylater: isian adalah sisa utang, jadi saldonya negatif", async () => {
+    const [{ id: spay }] = await db
+      .insert(accounts)
+      .values({ name: "SPayLater", type: "paylater", openingBalance: -200_000, openingDate: "2026-12-01" })
+      .$returningId();
+
+    expect(await createAdjustment(spay, { actualAmount: 150_000, note: null }, { today: TODAY })).toMatchObject({
+      ok: true,
+      delta: 50_000,
+    });
+    expect(await balance(spay)).toBe(-150_000);
+  });
+
+  it("menolak kalau saldo sudah sama atau akun tidak ada", async () => {
+    expect(await createAdjustment(mandiri, { actualAmount: 0, note: null }, { today: TODAY })).toMatchObject({
+      ok: false,
+      field: "actualAmount",
+    });
+    expect(await createAdjustment(99_999, { actualAmount: 1, note: null }, { today: TODAY })).toMatchObject({
+      ok: false,
+    });
+    expect(await db.select().from(transactions)).toHaveLength(0);
+  });
+
+  it("saldo akun memperhitungkan transfer masuk dan keluar", async () => {
+    const bni = await insertAccount("BNI");
+    await db.insert(categories).values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG });
+    await createTransfer(
+      { amount: 30_000, fromAccountId: bni, toAccountId: mandiri, fee: 1_000, date: TODAY, note: null },
+      { today: TODAY },
+    );
+    expect(await balance(mandiri)).toBe(30_000);
+    expect(await balance(bni)).toBe(-31_000);
+    expect(await getAccountBalance(99_999)).toBeNull();
   });
 });

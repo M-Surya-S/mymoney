@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IncomeExpenseSchema, TransferSchema } from "./transaction";
+import { AdjustmentSchema, IncomeExpenseSchema, TransferSchema } from "./transaction";
 
 const base = {
   type: "expense",
@@ -89,5 +89,19 @@ describe("TransferSchema", () => {
   it("menolak nominal 0 dan biaya admin tidak valid", () => {
     expect(TransferSchema.safeParse({ ...transfer, amount: "0" }).success).toBe(false);
     expect(TransferSchema.safeParse({ ...transfer, fee: "abc" }).success).toBe(false);
+  });
+});
+
+describe("AdjustmentSchema", () => {
+  it("menerima saldo asli 0 dan catatan kosong", () => {
+    expect(AdjustmentSchema.parse({ actualAmount: "0", note: "" })).toEqual({ actualAmount: 0, note: null });
+    expect(AdjustmentSchema.parse({ actualAmount: "1.250.000", note: "cek m-banking" }).actualAmount).toBe(
+      1_250_000,
+    );
+  });
+
+  it("menolak isian yang bukan nominal", () => {
+    expect(AdjustmentSchema.safeParse({ actualAmount: "", note: "" }).success).toBe(false);
+    expect(AdjustmentSchema.safeParse({ actualAmount: "-5000", note: "" }).success).toBe(false);
   });
 });

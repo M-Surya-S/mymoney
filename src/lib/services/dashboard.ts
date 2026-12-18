@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, categories, transactions } from "@/db/schema";
 import { monthRange } from "@/lib/date";
@@ -98,3 +98,31 @@ export async function getMonthSummary(today: string) {
 
 // Daftar transaksi terbaru memakai query yang sama dengan halaman Riwayat.
 export { getRecentTransactions, type TransactionRow as RecentTransaction } from "./transaction-list";
+
+/**
+ * Saldo satu akun dengan rumus yang sama seperti getAccountBalances().
+ * Mengembalikan null kalau akunnya tidak ada.
+ */
+export async function getAccountBalance(accountId: number): Promise<number | null> {
+  const [[account], [moves]] = await Promise.all([
+    db.select({ openingBalance: accounts.openingBalance }).from(accounts).where(eq(accounts.id, accountId)),
+    db
+      .select({
+        delta: sql<string>`COALESCE(SUM(CASE
+          WHEN ${transactions.accountId} = ${accountId} AND ${transactions.type} IN ('income', 'adjustment')
+            THEN ${transactions.amount}
+          WHEN ${transactions.accountId} = ${accountId} THEN -${transactions.amount}
+          ELSE ${transactions.amount}
+        END), 0)`,
+      })
+      .from(transactions)
+      .where(
+        or(
+          eq(transactions.accountId, accountId),
+          and(eq(transactions.type, "transfer"), eq(transactions.toAccountId, accountId)),
+        ),
+      ),
+  ]);
+  if (!account) return null;
+  return account.openingBalance + toNumber(moves.delta);
+}

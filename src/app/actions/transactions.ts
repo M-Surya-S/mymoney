@@ -13,13 +13,14 @@ import {
 } from "@/lib/form-state";
 import { formatRupiah } from "@/lib/money";
 import {
+  createAdjustment,
   createIncomeExpense,
   createTransfer,
   deleteTransaction,
   updateIncomeExpense,
   updateTransfer,
 } from "@/lib/services/transactions";
-import { IncomeExpenseSchema, TransferSchema } from "@/lib/validation/transaction";
+import { AdjustmentSchema, IncomeExpenseSchema, TransferSchema } from "@/lib/validation/transaction";
 
 const FIELDS = ["type", "amount", "accountId", "categoryId", "date", "note"] as const;
 
@@ -120,4 +121,26 @@ export async function updateTransferAction(
 
   revalidatePath("/", "layout");
   redirect(`/riwayat/${txId}`);
+}
+
+/** Penyesuaian saldo dari halaman Ubah akun; form tetap terbuka dan menampilkan hasilnya. */
+export async function createAdjustmentAction(
+  accountId: number,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAuth();
+  const values = readForm(formData, ["actualAmount", "note"]);
+  const parsed = AdjustmentSchema.safeParse(values);
+  if (!parsed.success) return validationErrorState(parsed.error, values);
+
+  const result = await createAdjustment(assertId(accountId), parsed.data, { today: todayInWITA() });
+  if (!result.ok) return serviceErrorState(result, values);
+
+  revalidatePath("/", "layout");
+  const sign = result.delta > 0 ? "+" : "−";
+  return {
+    success: `Saldo disesuaikan (${sign}${formatRupiah(Math.abs(result.delta))}).`,
+    savedId: result.id,
+  };
 }

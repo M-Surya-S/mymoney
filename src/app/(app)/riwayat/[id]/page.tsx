@@ -40,7 +40,13 @@ async function Detail({ params }: { params: PageProps<"/riwayat/[id]">["params"]
   const { tx, fee } = detail;
   const month = tx.date.slice(0, 7);
 
-  const sign = tx.type === "income" ? "+" : tx.type === "expense" ? "−" : "";
+  // Penyesuaian bisa menambah atau mengurangi saldo, jadi tandanya ikut nominal.
+  const sign =
+    tx.type === "income" || (tx.type === "adjustment" && tx.amount > 0)
+      ? "+"
+      : tx.type === "expense" || (tx.type === "adjustment" && tx.amount < 0)
+        ? "−"
+        : "";
   const amountClass = tx.type === "income" ? "text-emerald-700" : tx.type === "expense" ? "text-red-600" : "";
 
   // Pesan konfirmasi menyebut apa saja yang ikut hilang.

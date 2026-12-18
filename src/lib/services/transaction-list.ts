@@ -74,3 +74,8 @@ export async function getTransactionDetail(id: number) {
   if (!tx) return null;
   return { tx, fee: fee ?? null };
 }
+
+/** Semua transaksi tanpa filter, untuk ekspor CSV. */
+export function listAllTransactions() {
+  return selectTransactionRows();
+}

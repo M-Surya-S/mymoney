@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { ListSection, ListSkeleton } from "@/components/list";
 import { PageHeader } from "@/components/page-header";
 import { TransactionRow } from "@/components/transaction-row";
@@ -79,6 +79,17 @@ async function History({ searchParams }: { searchParams: PageProps<"/riwayat">["
           month={filters.month}
         />
       </HistoryFilters>
+      {rows.length > 0 && (
+        // Tautan biasa (<a download>), bukan <Link>: tujuannya file dari Route Handler, bukan halaman.
+        <a
+          href={`/ekspor/transaksi?${toHistoryQuery(filters)}`}
+          download
+          className="mx-auto mt-2 flex h-11 w-fit items-center gap-2 rounded-xl px-4 text-sm font-medium text-muted-foreground active:bg-muted"
+        >
+          <Download className="size-4" aria-hidden />
+          Unduh CSV {filters.accountId || filters.categoryId || filters.type ? "(sesuai filter)" : "bulan ini"}
+        </a>
+      )}
     </>
   );
 }

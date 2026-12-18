@@ -10,7 +10,8 @@ import {
   type Transaction,
 } from "@/db/schema";
 import { formatTanggal } from "@/lib/date";
-import type { IncomeExpenseInput, TransferInput } from "@/lib/validation/transaction";
+import type { AdjustmentInput, IncomeExpenseInput, TransferInput } from "@/lib/validation/transaction";
+import { getAccountBalance } from "./dashboard";
 import type { ServiceResult } from "./result";
 
 // Pemanggil (Server Action) wajib cek login dulu dengan requireAuth().
@@ -287,4 +288,35 @@ export async function deleteTransaction(id: number): Promise<ServiceResult> {
   const [result] = await db.delete(transactions).where(eq(transactions.id, id));
   if (result.affectedRows === 0) return NOT_FOUND;
   return { ok: true, id };
+}
+
+/**
+ * Penyesuaian saldo: menyamakan saldo di aplikasi dengan saldo asli.
+ * Selisihnya (boleh negatif) dicatat sebagai transaksi `adjustment` bertanggal
+ * hari ini, tanpa pos, sehingga tidak dihitung sebagai pemasukan/pengeluaran.
+ * Akun yang diarsipkan tetap boleh disesuaikan (misalnya untuk menolkan saldo).
+ */
+export async function createAdjustment(
+  accountId: number,
+  input: AdjustmentInput,
+  { today }: Options,
+): Promise<{ ok: true; id: number; delta: number } | Failure> {
+  const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
+  const current = await getAccountBalance(accountId);
+  if (!account || current === null) return { ok: false, error: "Akun tidak ditemukan." };
+
+  // Paylater diisi sebagai sisa utang (positif), saldonya negatif.
+  const actual = account.type === "paylater" ? -input.actualAmount : input.actualAmount;
+  const delta = actual - current;
+  if (delta === 0) {
+    return { ok: false, field: "actualAmount", error: "Saldo sudah sama, tidak perlu disesuaikan." };
+  }
+  const dateError = checkDate(today, today, account);
+  if (dateError) return dateError;
+
+  const [{ id }] = await db
+    .insert(transactions)
+    .values({ type: "adjustment", amount: delta, accountId, date: today, note: input.note })
+    .$returningId();
+  return { ok: true, id, delta };
 }

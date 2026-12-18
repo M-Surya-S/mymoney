@@ -44,8 +44,11 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 7. Tombol cepat (F4), dipecah jadi sub-tahap:
    - 7a. Tombol preset di `/catat`: mengisi jenis, akun, pos, catatan, dan nominal (kalau ada), fokus ke nominal; setelah simpan form kembali ke isian preset. Preset dengan akun/pos diarsipkan disembunyikan. (selesai)
    - 7b. Kelola preset di Pengaturan (`/pengaturan/preset`): tambah, ubah, hapus, urutan naik/turun. (selesai)
-8. Penutup: ekspor CSV, penyesuaian saldo, README, dan pengamanan akhir:
-   - Aktifkan lagi batas percobaan login di semua environment, termasuk `next dev`: maksimal 5 kali gagal dalam 15 menit. Hapus pengecualian `rateLimitEnabled` di `src/app/actions/auth.ts`.
+8. Penutup, dipecah jadi sub-tahap:
+   - 8a. Batas percobaan login aktif di semua environment, termasuk `next dev`: maksimal 5 kali gagal dalam 15 menit. (selesai)
+   - 8b. Penyesuaian saldo di halaman Ubah akun: isi saldo asli, selisihnya dicatat sebagai `adjustment` bertanggal hari ini (paylater diisi sisa utang). (selesai)
+   - 8c. Ekspor transaksi ke CSV lewat Route Handler `/ekspor/transaksi` (`?semua=1` atau filter Riwayat); pemisah `;` + BOM untuk Excel Indonesia. (selesai)
+   - 8d. README dengan screenshot dan cara menjalankan.
 
 ## Di luar lingkup versi 1
 

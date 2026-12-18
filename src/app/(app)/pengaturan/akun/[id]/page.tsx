@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { createAdjustmentAction } from "@/app/actions/transactions";
 import {
   deleteAccountAction,
   setAccountArchivedAction,
@@ -12,7 +13,10 @@ import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth";
 import { todayInWITA } from "@/lib/date";
 import { getAccount, getAccountUsage } from "@/lib/services/accounts";
+import { getAccountBalance } from "@/lib/services/dashboard";
+import { formatRupiah } from "@/lib/money";
 import { AccountForm } from "../account-form";
+import { AdjustmentForm } from "../adjustment-form";
 
 export const metadata: Metadata = { title: "Ubah akun · MyMoney" };
 
@@ -32,10 +36,17 @@ async function EditAccount({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
 
-  const [account, usage] = await Promise.all([getAccount(id), getAccountUsage(id)]);
+  const [account, usage, balance] = await Promise.all([
+    getAccount(id),
+    getAccountUsage(id),
+    getAccountBalance(id),
+  ]);
   if (!account) notFound();
 
   const archived = account.archivedAt !== null;
+  // Paylater ditampilkan sebagai sisa utang (positif), sama seperti saat mengisi saldo awal.
+  const isDebt = account.type === "paylater";
+  const shown = isDebt ? -(balance ?? 0) : (balance ?? 0);
   const canDelete = usage.transactions === 0 && usage.presets === 0;
 
   return (
@@ -52,6 +63,23 @@ async function EditAccount({ params }: { params: Promise<{ id: string }> }) {
         today={todayInWITA()}
         submitLabel="Simpan perubahan"
       />
+
+      <section aria-labelledby="adjust-title" className="flex flex-col gap-4 border-t pt-6">
+        <div>
+          <h2 id="adjust-title" className="font-medium">
+            Sesuaikan saldo
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isDebt ? "Sisa utang" : "Saldo"} di aplikasi:{" "}
+            <span className="font-medium text-foreground tabular-nums">{formatRupiah(shown)}</span>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Kalau berbeda dengan aslinya, selisihnya dicatat sebagai penyesuaian hari ini. Penyesuaian
+            tidak dihitung sebagai pemasukan atau pengeluaran.
+          </p>
+        </div>
+        <AdjustmentForm action={createAdjustmentAction.bind(null, id)} isDebt={isDebt} />
+      </section>
 
       <div className="flex flex-col gap-4 border-t pt-6">
         <ArchiveButton
