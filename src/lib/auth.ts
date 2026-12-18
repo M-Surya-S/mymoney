@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -13,6 +14,11 @@ import {
 
 export async function isAuthenticated(): Promise<boolean> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  // verifySessionToken membaca Date.now() untuk cek kedaluwarsa. Dengan
+  // partialPrefetching, Next.js bisa prerender halaman dengan cookie sudah
+  // tersedia, jadi waktu harus ditandai "dibaca saat request" lewat io():
+  // menunda saat prerender, langsung selesai saat request sungguhan.
+  await io();
   return verifySessionToken(token, getSessionSecret());
 }
 
