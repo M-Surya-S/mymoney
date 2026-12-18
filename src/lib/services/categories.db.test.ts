@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { db } from "@/db";
+import { accounts, presets, transactions } from "@/db/schema";
+import { resetDb } from "@/test/db";
+import {
+  createCategory,
+  deleteCategory,
+  getCategory,
+  getCategoryUsage,
+  listCategories,
+  renameCategory,
+  setCategoryArchived,
+} from "./categories";
+
+beforeEach(resetDb);
+
+async function mustCreate(name: string, kind: "income" | "expense") {
+  const result = await createCategory({ name, kind });
+  if (!result.ok) throw new Error(result.error);
+  return result.id;
+}
+
+describe("categories service", () => {
+  it("membuat pos dan mengurutkannya sesuai urutan dibuat", async () => {
+    await mustCreate("Harian", "expense");
+    await mustCreate("Gaji magang", "income");
+    expect((await listCategories()).map((c) => c.name)).toEqual(["Harian", "Gaji magang"]);
+  });
+
+  it("nama sama boleh untuk jenis berbeda, tapi tidak untuk jenis yang sama", async () => {
+    await mustCreate("Lain-lain", "expense");
+    expect((await createCategory({ name: "Lain-lain", kind: "income" })).ok).toBe(true);
+    expect(await createCategory({ name: "Lain-lain", kind: "expense" })).toEqual({
+      ok: false,
+      field: "name",
+      error: "Nama pos sudah dipakai.",
+    });
+  });
+
+  it("mengganti nama tanpa mengubah jenis", async () => {
+    const id = await mustCreate("Harian", "expense");
+    expect((await renameCategory(id, { name: "Harian & nongkrong" })).ok).toBe(true);
+    expect(await getCategory(id)).toMatchObject({ name: "Harian & nongkrong", kind: "expense" });
+  });
+
+  it("menolak ganti nama untuk pos yang tidak ada", async () => {
+    expect((await renameCategory(99_999, { name: "X" })).ok).toBe(false);
+  });
+
+  it("menghapus pos yang belum dipakai", async () => {
+    const id = await mustCreate("Salah ketik", "expense");
+    expect(await getCategoryUsage(id)).toEqual({ transactions: 0, presets: 0 });
+    expect(await deleteCategory(id)).toEqual({ ok: true, id });
+    expect(await getCategory(id)).toBeNull();
+  });
+
+  it("menolak menghapus pos yang sudah punya transaksi atau dipakai tombol cepat", async () => {
+    const [{ id: accountId }] = await db
+      .insert(accounts)
+      .values({ name: "Mandiri", type: "bank", openingDate: "2026-12-01" })
+      .$returningId();
+    const withTx = await mustCreate("Harian", "expense");
+    const withPreset = await mustCreate("Motor", "expense");
+    await db.insert(transactions).values({
+      date: "2026-12-18",
+      type: "expense",
+      amount: 5_000,
+      accountId,
+      categoryId: withTx,
+    });
+    await db.insert(presets).values({ name: "Bensin", categoryId: withPreset, accountId });
+
+    expect(await getCategoryUsage(withTx)).toEqual({ transactions: 1, presets: 0 });
+    expect((await deleteCategory(withTx)).ok).toBe(false);
+    expect((await deleteCategory(withPreset)).ok).toBe(false);
+    expect(await getCategory(withTx)).not.toBeNull();
+    expect(await getCategory(withPreset)).not.toBeNull();
+  });
+
+  it("mengarsipkan dan mengaktifkan lagi", async () => {
+    const id = await mustCreate("Hobi", "expense");
+    await setCategoryArchived(id, true);
+    expect((await getCategory(id))?.archivedAt).toBeInstanceOf(Date);
+    await setCategoryArchived(id, false);
+    expect((await getCategory(id))?.archivedAt).toBeNull();
+  });
+});

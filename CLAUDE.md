@@ -30,7 +30,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 
 1. Fondasi DB: skema, migrasi, seed, tes rumus saldo. (selesai)
 2. Login + layout mobile dengan navigasi bawah. (selesai)
-3. Akun dan Pos (F1, F2).
+3. Akun dan Pos (F1, F2). (selesai)
 4. Transaksi dan transfer dengan biaya admin (F3).
 5. Dasbor (F5).
 6. Riwayat: filter, edit, hapus (F6).
@@ -54,8 +54,10 @@ Sistem amplop, target tabungan, mode driver Maxim, PWA/offline, koneksi bank, mu
 - `npm run db:seed`: isi data awal (akun, pos, preset); aman dijalankan berulang
 - `npm run db:studio`: Drizzle Studio untuk melihat isi database
 - `npm run auth:setup`: buat `AUTH_PASSWORD_HASH` dan `SESSION_SECRET` untuk `.env.local`
-- `npm test`: Vitest sekali jalan; `npm run test:watch` untuk mode watch
+- `npm test`: Vitest sekali jalan; `npm run test:watch` untuk mode watch. Ada dua project: `unit` (`*.test.ts`) dan `db` (`*.db.test.ts`, butuh `npm run db:up`, memakai database terpisah `mymoney_test` yang dibuat dan dimigrasi otomatis)
 
 Env dibaca dari `.env.local` (salin dari `.env.example`). Skema DB diubah lewat `schema.ts` + `db:generate`, jangan edit tabel langsung.
+
+Struktur: logika data di `src/lib/services/*` (tanpa urusan HTTP, dites langsung ke DB), validasi Zod di `src/lib/validation/*`, Server Action tipis di `src/app/actions/*` (auth, validasi, panggil service, `revalidatePath`, `redirect`). Dengan `cacheComponents`, komponen yang membaca DB atau cookie harus di dalam `<Suspense>`.
 
 Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie. Setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts`.

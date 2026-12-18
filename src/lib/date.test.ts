@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { todayInWITA } from "./date";
+import { formatTanggal, isValidIsoDate, todayInWITA } from "./date";
+
+describe("formatTanggal", () => {
+  it("memakai format tanggal Indonesia", () => {
+    expect(formatTanggal("2026-12-18")).toBe("18 Des 2026");
+    expect(formatTanggal("2027-01-01")).toBe("1 Jan 2027");
+  });
+});
+
+describe("isValidIsoDate", () => {
+  it("hanya menerima tanggal YYYY-MM-DD yang benar-benar ada", () => {
+    expect(isValidIsoDate("2026-12-18")).toBe(true);
+    expect(isValidIsoDate("2028-02-29")).toBe(true);
+    for (const bad of ["", "2026-13-01", "2026-02-30", "2027-02-29", "18-12-2026", "2026-1-5"]) {
+      expect(isValidIsoDate(bad)).toBe(false);
+    }
+  });
+});
 
 describe("todayInWITA", () => {
   it("memakai tanggal WITA (UTC+8), bukan UTC", () => {

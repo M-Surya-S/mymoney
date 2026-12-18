@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { History, LayoutDashboard, PlusCircle, Settings, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -12,10 +13,25 @@ const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
-// Client Component karena butuh usePathname() untuk menandai menu aktif.
+/**
+ * Di halaman dengan URL dinamis (mis. /pengaturan/akun/[id]) path baru
+ * diketahui saat request. Karena itu bagian yang membaca usePathname()
+ * dibungkus <Suspense>: fallback-nya (menu tanpa penanda aktif) ikut
+ * prerender, lalu diganti versi aktif begitu path tersedia.
+ */
 export function BottomNav() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<NavLinks pathname={null} />}>
+      <ActiveNavLinks />
+    </Suspense>
+  );
+}
 
+function ActiveNavLinks() {
+  return <NavLinks pathname={usePathname()} />;
+}
+
+function NavLinks({ pathname }: { pathname: string | null }) {
   return (
     <nav
       aria-label="Navigasi utama"
@@ -23,7 +39,8 @@ export function BottomNav() {
     >
       <ul className="mx-auto grid max-w-md grid-cols-4">
         {ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const active =
+            pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
           return (
             <li key={href}>
               <Link
