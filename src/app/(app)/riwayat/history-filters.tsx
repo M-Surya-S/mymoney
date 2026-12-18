@@ -8,9 +8,14 @@ import { cn } from "@/lib/utils";
 import { toHistoryQuery, type HistoryFilters } from "@/lib/validation/history";
 
 const ALL = "all";
+// Tiga filter berbagi satu baris di layar HP, jadi teksnya dibuat lebih kecil
+// (text-sm juga di HP) dan padding dirapatkan. Saat tidak memfilter, tombol
+// cukup menampilkan "Akun"/"Pos"/"Jenis" (triggerLabel); nama panjang terpotong "…".
+const FILTER_CLASS =
+  "gap-1 px-2.5 text-sm *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate";
 
 const TYPE_OPTIONS: SelectOption[] = [
-  { value: ALL, label: "Semua jenis" },
+  { value: ALL, label: "Semua jenis", triggerLabel: "Jenis" },
   { value: "expense", label: "Pengeluaran" },
   { value: "income", label: "Pemasukan" },
   { value: "transfer", label: "Transfer" },
@@ -48,24 +53,27 @@ export function HistoryFilters({ filters, accountOptions, categoryOptions, child
           id="filter-akun"
           name="akun"
           aria-label="Filter akun"
+          className={FILTER_CLASS}
           placeholder="Akun"
           value={filters.accountId ? String(filters.accountId) : ALL}
           onValueChange={(v) => update({ accountId: toId(v) })}
-          options={[{ value: ALL, label: "Semua akun" }, ...accountOptions]}
+          options={[{ value: ALL, label: "Semua akun", triggerLabel: "Akun" }, ...accountOptions]}
         />
         <FormSelect
           id="filter-pos"
           name="pos"
           aria-label="Filter pos"
+          className={FILTER_CLASS}
           placeholder="Pos"
           value={filters.categoryId ? String(filters.categoryId) : ALL}
           onValueChange={(v) => update({ categoryId: toId(v) })}
-          options={[{ value: ALL, label: "Semua pos" }, ...categoryOptions]}
+          options={[{ value: ALL, label: "Semua pos", triggerLabel: "Pos" }, ...categoryOptions]}
         />
         <FormSelect
           id="filter-jenis"
           name="jenis"
           aria-label="Filter jenis"
+          className={FILTER_CLASS}
           placeholder="Jenis"
           value={filters.type ?? ALL}
           onValueChange={(v) => update({ type: v === ALL ? null : (v as TransactionType) })}

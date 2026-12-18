@@ -48,7 +48,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
    - 8a. Batas percobaan login aktif di semua environment, termasuk `next dev`: maksimal 5 kali gagal dalam 15 menit. (selesai)
    - 8b. Penyesuaian saldo di halaman Ubah akun: isi saldo asli, selisihnya dicatat sebagai `adjustment` bertanggal hari ini (paylater diisi sisa utang). (selesai)
    - 8c. Ekspor transaksi ke CSV lewat Route Handler `/ekspor/transaksi` (`?semua=1` atau filter Riwayat); pemisah `;` + BOM untuk Excel Indonesia. (selesai)
-   - 8d. README dengan screenshot dan cara menjalankan.
+   - 8d. README dengan screenshot (data fiktif dari `npm run db:demo`, diambil dengan `npm run screenshots`) dan cara menjalankan. (selesai)
 
 ## Di luar lingkup versi 1
 
@@ -64,6 +64,8 @@ Sistem amplop, target tabungan, mode driver Maxim, PWA/offline, koneksi bank, mu
 - `npm run db:generate`: buat file migrasi baru di `drizzle/` dari `src/db/schema.ts`
 - `npm run db:migrate`: jalankan migrasi ke database
 - `npm run db:seed`: isi data awal (akun, pos, preset); aman dijalankan berulang
+- `npm run db:demo`: buat ulang database `mymoney_demo` berisi data fiktif (untuk screenshot/demo, bukan data asli)
+- `npm run screenshots`: screenshot README ke `docs/screenshots/` lewat Chrome headless (butuh `CHROME_PATH` dan server yang memakai DB demo)
 - `npm run db:studio`: Drizzle Studio untuk melihat isi database
 - `npm run auth:setup`: buat `AUTH_PASSWORD_HASH` dan `SESSION_SECRET` untuk `.env.local`
 - `npm test`: Vitest sekali jalan; `npm run test:watch` untuk mode watch. Ada dua project: `unit` (`*.test.ts`) dan `db` (`*.db.test.ts`, butuh `npm run db:up`, memakai database terpisah `mymoney_test` yang dibuat dan dimigrasi otomatis)

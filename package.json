@@ -13,7 +13,9 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
+    "db:demo": "tsx scripts/demo-db.ts",
     "auth:setup": "tsx scripts/auth-setup.ts",
+    "screenshots": "tsx scripts/screenshots.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },

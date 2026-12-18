@@ -12,7 +12,13 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-export type SelectOption = { value: string; label: string; group?: string };
+export type SelectOption = {
+  value: string;
+  label: string;
+  group?: string;
+  /** Teks lebih pendek di tombol saat opsi ini terpilih (misalnya "Akun" untuk "Semua akun"). */
+  triggerLabel?: string;
+};
 
 type Props = {
   id: string;
@@ -69,7 +75,8 @@ export function FormSelect({
         setInternal(v);
         onValueChange?.(v);
       }}
-      items={options.map((o) => ({ value: o.value, label: o.label }))}
+      // `items` dipakai SelectValue untuk menampilkan teks opsi terpilih di tombol.
+      items={options.map((o) => ({ value: o.value, label: o.triggerLabel ?? o.label }))}
     >
       <SelectTrigger
         id={id}
