@@ -43,7 +43,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
    - 6c. Edit transaksi (pemasukan/pengeluaran dan transfer beserta biaya admin). (selesai) Jenis tidak bisa diganti; biaya admin diedit lewat transfernya.
 7. Tombol cepat (F4), dipecah jadi sub-tahap:
    - 7a. Tombol preset di `/catat`: mengisi jenis, akun, pos, catatan, dan nominal (kalau ada), fokus ke nominal; setelah simpan form kembali ke isian preset. Preset dengan akun/pos diarsipkan disembunyikan. (selesai)
-   - 7b. Kelola preset di Pengaturan (tambah, ubah, hapus, urutan).
+   - 7b. Kelola preset di Pengaturan (`/pengaturan/preset`): tambah, ubah, hapus, urutan naik/turun. (selesai)
 8. Penutup: ekspor CSV, penyesuaian saldo, README, dan pengamanan akhir:
    - Aktifkan lagi batas percobaan login di semua environment, termasuk `next dev`: maksimal 5 kali gagal dalam 15 menit. Hapus pengecualian `rateLimitEnabled` di `src/app/actions/auth.ts`.
 

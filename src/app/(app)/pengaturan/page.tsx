@@ -14,6 +14,7 @@ export default function PengaturanPage() {
       <ListSection title="Data">
         <ListLink href="/pengaturan/akun" title="Akun" subtitle="Bank, e-wallet, paylater, tunai" />
         <ListLink href="/pengaturan/pos" title="Pos" subtitle="Kategori pemasukan dan pengeluaran" />
+        <ListLink href="/pengaturan/preset" title="Tombol cepat" subtitle="Preset untuk mencatat sekali ketuk" />
       </ListSection>
       {/* Server Action dipakai langsung sebagai action form, tanpa JavaScript di client. */}
       <form action={logout}>
