@@ -12,7 +12,13 @@ import {
   type FormState,
 } from "@/lib/form-state";
 import { formatRupiah } from "@/lib/money";
-import { createIncomeExpense, createTransfer, deleteTransaction } from "@/lib/services/transactions";
+import {
+  createIncomeExpense,
+  createTransfer,
+  deleteTransaction,
+  updateIncomeExpense,
+  updateTransfer,
+} from "@/lib/services/transactions";
 import { IncomeExpenseSchema, TransferSchema } from "@/lib/validation/transaction";
 
 const FIELDS = ["type", "amount", "accountId", "categoryId", "date", "note"] as const;
@@ -76,4 +82,42 @@ export async function deleteTransactionAction(id: number, month: string): Promis
 
   revalidatePath("/", "layout");
   redirect(/^\d{4}-\d{2}$/.test(month) ? `/riwayat?bulan=${month}` : "/riwayat");
+}
+
+/** Simpan perubahan pemasukan/pengeluaran lalu kembali ke halaman detailnya. */
+export async function updateIncomeExpenseAction(
+  id: number,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAuth();
+  const txId = assertId(id);
+  const values = readForm(formData, FIELDS);
+  const parsed = IncomeExpenseSchema.safeParse(values);
+  if (!parsed.success) return validationErrorState(parsed.error, values);
+
+  const result = await updateIncomeExpense(txId, parsed.data, { today: todayInWITA() });
+  if (!result.ok) return serviceErrorState(result, values);
+
+  revalidatePath("/", "layout");
+  redirect(`/riwayat/${txId}`);
+}
+
+/** Simpan perubahan transfer (dan biaya adminnya) lalu kembali ke halaman detailnya. */
+export async function updateTransferAction(
+  id: number,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAuth();
+  const txId = assertId(id);
+  const values = readForm(formData, TRANSFER_FIELDS);
+  const parsed = TransferSchema.safeParse(values);
+  if (!parsed.success) return validationErrorState(parsed.error, values);
+
+  const result = await updateTransfer(txId, parsed.data, { today: todayInWITA() });
+  if (!result.ok) return serviceErrorState(result, values);
+
+  revalidatePath("/", "layout");
+  redirect(`/riwayat/${txId}`);
 }

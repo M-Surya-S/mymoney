@@ -40,7 +40,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 6. Riwayat: filter, edit, hapus (F6), dipecah jadi sub-tahap:
    - 6a. Daftar riwayat per tanggal + filter bulan, akun, pos, jenis (filter disimpan di URL). (selesai)
    - 6b. Hapus transaksi dengan konfirmasi; menghapus transfer ikut menghapus biaya admin tertaut. (selesai) Detail di `/riwayat/[id]`.
-   - 6c. Edit transaksi (pemasukan/pengeluaran dan transfer beserta biaya admin).
+   - 6c. Edit transaksi (pemasukan/pengeluaran dan transfer beserta biaya admin). (selesai) Jenis tidak bisa diganti; biaya admin diedit lewat transfernya.
 7. Tombol cepat (F4).
 8. Penutup: ekspor CSV, penyesuaian saldo, README, dan pengamanan akhir:
    - Aktifkan lagi batas percobaan login di semua environment, termasuk `next dev`: maksimal 5 kali gagal dalam 15 menit. Hapus pengecualian `rateLimitEnabled` di `src/app/actions/auth.ts`.

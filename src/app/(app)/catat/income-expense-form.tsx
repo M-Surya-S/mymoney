@@ -32,11 +32,23 @@ type Props = {
   today: string;
 };
 
-export function IncomeExpenseForm(props: Props) {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(
-    createIncomeExpenseAction,
-    {},
-  );
+type FormAction = (prev: FormState, formData: FormData) => Promise<FormState>;
+
+/**
+ * Dipakai untuk mencatat baru (default) maupun mengedit: untuk edit, kirim
+ * `action` lain dan `initialValues` berisi isian transaksi lama.
+ */
+export function IncomeExpenseForm({
+  action = createIncomeExpenseAction,
+  initialValues,
+  submitLabel = "Simpan",
+  ...props
+}: Props & { action?: FormAction; initialValues?: Record<string, string>; submitLabel?: string }) {
+  // Isian awal masuk sebagai state awal useActionState, jadi Fields membacanya
+  // dari `state.values`, sama seperti isian yang dikembalikan saat ada error.
+  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {
+    values: initialValues,
+  });
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
@@ -56,7 +68,7 @@ export function IncomeExpenseForm(props: Props) {
       )}
 
       <Button type="submit" size="lg" className="h-12 text-base" disabled={pending}>
-        {pending ? "Menyimpan…" : "Simpan"}
+        {pending ? "Menyimpan…" : submitLabel}
       </Button>
     </form>
   );

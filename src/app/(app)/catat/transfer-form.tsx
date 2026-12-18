@@ -17,8 +17,18 @@ type Props = {
   today: string;
 };
 
-export function TransferForm(props: Props) {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(createTransferAction, {});
+type FormAction = (prev: FormState, formData: FormData) => Promise<FormState>;
+
+/** Dipakai untuk transfer baru (default) maupun edit (`action` + `initialValues`). */
+export function TransferForm({
+  action = createTransferAction,
+  initialValues,
+  submitLabel = "Simpan transfer",
+  ...props
+}: Props & { action?: FormAction; initialValues?: Record<string, string>; submitLabel?: string }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {
+    values: initialValues,
+  });
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
@@ -35,7 +45,7 @@ export function TransferForm(props: Props) {
       )}
 
       <Button type="submit" size="lg" className="h-12 text-base" disabled={pending}>
-        {pending ? "Menyimpan…" : "Simpan transfer"}
+        {pending ? "Menyimpan…" : submitLabel}
       </Button>
     </form>
   );

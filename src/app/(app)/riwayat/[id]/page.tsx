@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Pencil } from "lucide-react";
 import { deleteTransactionAction } from "@/app/actions/transactions";
 import { DeleteButton } from "@/components/delete-button";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth";
 import { formatHari } from "@/lib/date";
@@ -86,11 +88,26 @@ async function Detail({ params }: { params: PageProps<"/riwayat/[id]">["params"]
         )}
       </dl>
 
-      <DeleteButton
-        action={deleteTransactionAction.bind(null, tx.id, month)}
-        label="Hapus transaksi"
-        confirmMessage={confirmMessage}
-      />
+      <div className="flex flex-col gap-3">
+        {tx.type === "adjustment" ? null : tx.parentId ? (
+          <p className="text-center text-xs text-muted-foreground">
+            Biaya admin diubah lewat transfernya.
+          </p>
+        ) : (
+          <Link
+            href={`/riwayat/${tx.id}/ubah`}
+            className={buttonVariants({ size: "lg", className: "h-11 w-full" })}
+          >
+            <Pencil aria-hidden />
+            Ubah transaksi
+          </Link>
+        )}
+        <DeleteButton
+          action={deleteTransactionAction.bind(null, tx.id, month)}
+          label="Hapus transaksi"
+          confirmMessage={confirmMessage}
+        />
+      </div>
     </>
   );
 }

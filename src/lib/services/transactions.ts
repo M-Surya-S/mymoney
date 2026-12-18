@@ -1,7 +1,14 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { ADMIN_FEE_SLUG, accounts, categories, transactions, type Account } from "@/db/schema";
+import {
+  ADMIN_FEE_SLUG,
+  accounts,
+  categories,
+  transactions,
+  type Account,
+  type Transaction,
+} from "@/db/schema";
 import { formatTanggal } from "@/lib/date";
 import type { IncomeExpenseInput, TransferInput } from "@/lib/validation/transaction";
 import type { ServiceResult } from "./result";
@@ -16,6 +23,7 @@ type Options = {
 type Failure = Extract<ServiceResult, { ok: false }>;
 
 const KIND_LABEL = { income: "pemasukan", expense: "pengeluaran" } as const;
+const NOT_FOUND: Failure = { ok: false, error: "Transaksi tidak ditemukan." };
 
 /**
  * Tanggal transaksi tidak boleh sebelum saldo awal akun (saldo awal sudah
@@ -37,26 +45,48 @@ function checkDate(date: string, today: string, account: Account, withName = fal
   return null;
 }
 
-export async function createIncomeExpense(
+/**
+ * Akun/pos yang diarsipkan tidak bisa dipilih untuk transaksi baru. Saat
+ * mengedit, akun/pos lama yang sudah diarsipkan tetap boleh dipertahankan.
+ */
+const usable = (item: { id: number; archivedAt: Date | null }, keepIds: (number | null | undefined)[]) =>
+  !item.archivedAt || keepIds.includes(item.id);
+
+async function getTransaction(id: number): Promise<Transaction | null> {
+  const [row] = await db.select().from(transactions).where(eq(transactions.id, id));
+  return row ?? null;
+}
+
+// ---------- Pemasukan / pengeluaran ----------
+
+async function validateIncomeExpense(
   input: IncomeExpenseInput,
-  { today }: Options,
-): Promise<ServiceResult> {
+  today: string,
+  current?: Transaction,
+): Promise<Failure | null> {
   const [[account], [category]] = await Promise.all([
     db.select().from(accounts).where(eq(accounts.id, input.accountId)),
     db.select().from(categories).where(eq(categories.id, input.categoryId)),
   ]);
 
-  if (!account || account.archivedAt) {
+  if (!account || !usable(account, [current?.accountId])) {
     return { ok: false, field: "accountId", error: "Akun tidak ditemukan atau sudah diarsipkan." };
   }
-  if (!category || category.archivedAt) {
+  if (!category || !usable(category, [current?.categoryId])) {
     return { ok: false, field: "categoryId", error: "Pos tidak ditemukan atau sudah diarsipkan." };
   }
   if (category.kind !== input.type) {
     return { ok: false, field: "categoryId", error: `Pos ini bukan pos ${KIND_LABEL[input.type]}.` };
   }
-  const dateError = checkDate(input.date, today, account);
-  if (dateError) return dateError;
+  return checkDate(input.date, today, account);
+}
+
+export async function createIncomeExpense(
+  input: IncomeExpenseInput,
+  { today }: Options,
+): Promise<ServiceResult> {
+  const error = await validateIncomeExpense(input, today);
+  if (error) return error;
 
   const [{ id }] = await db
     .insert(transactions)
@@ -73,12 +103,48 @@ export async function createIncomeExpense(
 }
 
 /**
- * Transfer hanya memindahkan saldo, jadi bukan pemasukan/pengeluaran.
- * Biaya admin (kalau ada) dicatat sebagai pengeluaran terpisah dari akun asal
- * di pos Biaya admin, tertaut ke transfer lewat parent_id. Keduanya disimpan
- * dalam satu database transaction: tersimpan bersama atau gagal bersama.
+ * Jenis (pemasukan/pengeluaran) tidak bisa diganti lewat edit. Biaya admin
+ * transfer juga tidak diedit sendiri, tapi lewat transfernya.
  */
-export async function createTransfer(input: TransferInput, { today }: Options): Promise<ServiceResult> {
+export async function updateIncomeExpense(
+  id: number,
+  input: IncomeExpenseInput,
+  { today }: Options,
+): Promise<ServiceResult> {
+  const current = await getTransaction(id);
+  if (!current || (current.type !== "income" && current.type !== "expense")) return NOT_FOUND;
+  if (current.parentId !== null) {
+    return { ok: false, error: "Biaya admin diubah lewat transfernya." };
+  }
+  if (current.type !== input.type) {
+    return { ok: false, error: "Jenis transaksi tidak bisa diganti. Hapus lalu catat ulang." };
+  }
+
+  const error = await validateIncomeExpense(input, today, current);
+  if (error) return error;
+
+  await db
+    .update(transactions)
+    .set({
+      amount: input.amount,
+      accountId: input.accountId,
+      categoryId: input.categoryId,
+      date: input.date,
+      note: input.note,
+    })
+    .where(eq(transactions.id, id));
+  return { ok: true, id };
+}
+
+// ---------- Transfer ----------
+
+type TransferCheck = { ok: true; from: Account; to: Account; adminFeeCategoryId: number | null } | Failure;
+
+async function validateTransfer(
+  input: TransferInput,
+  today: string,
+  current?: Transaction,
+): Promise<TransferCheck> {
   if (input.fromAccountId === input.toAccountId) {
     return { ok: false, field: "toAccountId", error: "Akun tujuan harus berbeda dari akun asal." };
   }
@@ -89,11 +155,13 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
     .where(inArray(accounts.id, [input.fromAccountId, input.toAccountId]));
   const from = rows.find((a) => a.id === input.fromAccountId);
   const to = rows.find((a) => a.id === input.toAccountId);
+  // Saat edit, akun lama (asal atau tujuan) yang diarsipkan tetap boleh.
+  const keep = [current?.accountId, current?.toAccountId];
 
-  if (!from || from.archivedAt) {
+  if (!from || !usable(from, keep)) {
     return { ok: false, field: "fromAccountId", error: "Akun asal tidak ditemukan atau sudah diarsipkan." };
   }
-  if (!to || to.archivedAt) {
+  if (!to || !usable(to, keep)) {
     return { ok: false, field: "toAccountId", error: "Akun tujuan tidak ditemukan atau sudah diarsipkan." };
   }
   const dateError = checkDate(input.date, today, from, true) ?? checkDate(input.date, today, to, true);
@@ -110,6 +178,27 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
     }
     adminFeeCategoryId = category.id;
   }
+  return { ok: true, from, to, adminFeeCategoryId };
+}
+
+/** Isi baris biaya admin: dari akun asal, tanggal sama dengan transfernya. */
+const feeValues = (input: TransferInput, to: Account) => ({
+  amount: input.fee,
+  accountId: input.fromAccountId,
+  date: input.date,
+  note: `Biaya admin transfer ke ${to.name}`,
+});
+
+/**
+ * Transfer hanya memindahkan saldo, jadi bukan pemasukan/pengeluaran.
+ * Biaya admin (kalau ada) dicatat sebagai pengeluaran terpisah dari akun asal
+ * di pos Biaya admin, tertaut ke transfer lewat parent_id. Keduanya disimpan
+ * dalam satu database transaction: tersimpan bersama atau gagal bersama.
+ */
+export async function createTransfer(input: TransferInput, { today }: Options): Promise<ServiceResult> {
+  const check = await validateTransfer(input, today);
+  if (!check.ok) return check;
+  const { from, to, adminFeeCategoryId } = check;
 
   // db.transaction: kalau ada error di dalamnya, semua perubahan dibatalkan (ROLLBACK).
   const id = await db.transaction(async (tx) => {
@@ -128,15 +217,63 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
     if (adminFeeCategoryId !== null) {
       await tx.insert(transactions).values({
         type: "expense",
-        amount: input.fee,
-        accountId: from.id,
         categoryId: adminFeeCategoryId,
         parentId: transferId,
-        date: input.date,
-        note: `Biaya admin transfer ke ${to.name}`,
+        ...feeValues(input, to),
       });
     }
     return transferId;
+  });
+
+  return { ok: true, id };
+}
+
+/**
+ * Ubah transfer beserta biaya adminnya dalam satu database transaction:
+ * biaya admin diperbarui, ditambah (sebelumnya tidak ada), atau dihapus
+ * (dikosongkan), mengikuti isian form.
+ */
+export async function updateTransfer(
+  id: number,
+  input: TransferInput,
+  { today }: Options,
+): Promise<ServiceResult> {
+  const current = await getTransaction(id);
+  if (!current || current.type !== "transfer") return NOT_FOUND;
+
+  const check = await validateTransfer(input, today, current);
+  if (!check.ok) return check;
+  const { to, adminFeeCategoryId } = check;
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(transactions)
+      .set({
+        amount: input.amount,
+        accountId: input.fromAccountId,
+        toAccountId: input.toAccountId,
+        date: input.date,
+        note: input.note,
+      })
+      .where(eq(transactions.id, id));
+
+    const [fee] = await tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(eq(transactions.parentId, id));
+
+    if (adminFeeCategoryId === null) {
+      if (fee) await tx.delete(transactions).where(eq(transactions.id, fee.id));
+    } else if (fee) {
+      await tx.update(transactions).set(feeValues(input, to)).where(eq(transactions.id, fee.id));
+    } else {
+      await tx.insert(transactions).values({
+        type: "expense",
+        categoryId: adminFeeCategoryId,
+        parentId: id,
+        ...feeValues(input, to),
+      });
+    }
   });
 
   return { ok: true, id };
@@ -148,6 +285,6 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
  */
 export async function deleteTransaction(id: number): Promise<ServiceResult> {
   const [result] = await db.delete(transactions).where(eq(transactions.id, id));
-  if (result.affectedRows === 0) return { ok: false, error: "Transaksi tidak ditemukan." };
+  if (result.affectedRows === 0) return NOT_FOUND;
   return { ok: true, id };
 }

@@ -4,7 +4,13 @@ import { db } from "@/db";
 import { ADMIN_FEE_SLUG, accounts, categories, transactions } from "@/db/schema";
 import { calculateBalance } from "@/lib/balance";
 import { resetDb } from "@/test/db";
-import { createIncomeExpense, createTransfer, deleteTransaction } from "./transactions";
+import {
+  createIncomeExpense,
+  createTransfer,
+  deleteTransaction,
+  updateIncomeExpense,
+  updateTransfer,
+} from "./transactions";
 
 const TODAY = "2026-12-18";
 
@@ -278,5 +284,142 @@ describe("deleteTransaction", () => {
 
   it("transaksi yang tidak ada", async () => {
     expect(await deleteTransaction(99_999)).toEqual({ ok: false, error: "Transaksi tidak ditemukan." });
+  });
+});
+
+describe("updateIncomeExpense", () => {
+  const create = async () => {
+    const result = await createIncomeExpense(expense(), { today: TODAY });
+    if (!result.ok) throw new Error("gagal membuat data tes");
+    return result.id;
+  };
+  const row = async (id: number) => (await db.select().from(transactions).where(eq(transactions.id, id)))[0];
+
+  it("mengubah nominal, akun, pos, tanggal, dan catatan", async () => {
+    const id = await create();
+    const bri = await insertAccount("BRI");
+    const motor = await insertCategory("Motor", "expense");
+    const result = await updateIncomeExpense(
+      id,
+      { ...expense(), amount: 40_000, accountId: bri, categoryId: motor, date: "2026-12-10", note: "bensin" },
+      { today: TODAY },
+    );
+    expect(result).toEqual({ ok: true, id });
+    expect(await row(id)).toMatchObject({
+      amount: 40_000,
+      accountId: bri,
+      categoryId: motor,
+      date: "2026-12-10",
+      note: "bensin",
+    });
+  });
+
+  it("jenis tidak bisa diganti", async () => {
+    const id = await create();
+    expect(
+      await updateIncomeExpense(id, { ...expense(), type: "income", categoryId: gaji }, { today: TODAY }),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("akun/pos yang diarsipkan boleh dipertahankan, tapi tidak boleh dipilih baru", async () => {
+    const id = await create();
+    await db.update(accounts).set({ archivedAt: new Date() }).where(eq(accounts.id, mandiri));
+    await db.update(categories).set({ archivedAt: new Date() }).where(eq(categories.id, harian));
+    expect((await updateIncomeExpense(id, { ...expense(), amount: 30_000 }, { today: TODAY })).ok).toBe(true);
+
+    const old = await insertAccount("Lama", "2026-12-01", true);
+    expect(await updateIncomeExpense(id, { ...expense(), accountId: old }, { today: TODAY })).toMatchObject({
+      ok: false,
+      field: "accountId",
+    });
+  });
+
+  it("menolak transaksi yang tidak ada dan biaya admin (diubah lewat transfernya)", async () => {
+    expect(await updateIncomeExpense(99_999, expense(), { today: TODAY })).toMatchObject({ ok: false });
+
+    const bni = await insertAccount("BNI");
+    const [{ id: adminFee }] = await db
+      .insert(categories)
+      .values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
+      .$returningId();
+    const tf = await createTransfer(
+      { amount: 10_000, fromAccountId: bni, toAccountId: mandiri, fee: 1_000, date: TODAY, note: null },
+      { today: TODAY },
+    );
+    if (!tf.ok) throw new Error("gagal membuat data tes");
+    const [fee] = await db.select().from(transactions).where(eq(transactions.parentId, tf.id));
+    expect(
+      await updateIncomeExpense(fee.id, { ...expense(), accountId: bni, categoryId: adminFee }, { today: TODAY }),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe("updateTransfer", () => {
+  let bni: number;
+  let bri: number;
+
+  beforeEach(async () => {
+    bni = await insertAccount("BNI");
+    bri = await insertAccount("BRI");
+    await db.insert(categories).values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG });
+  });
+
+  const transfer = (fee: number) => ({
+    amount: 100_000,
+    fromAccountId: bni,
+    toAccountId: mandiri,
+    fee,
+    date: TODAY,
+    note: null,
+  });
+  const create = async (fee: number) => {
+    const result = await createTransfer(transfer(fee), { today: TODAY });
+    if (!result.ok) throw new Error("gagal membuat data tes");
+    return result.id;
+  };
+  const feeOf = async (id: number) =>
+    (await db.select().from(transactions).where(eq(transactions.parentId, id)))[0] ?? null;
+
+  it("mengubah transfer dan memperbarui biaya admin (akun asal, tanggal, catatan ikut)", async () => {
+    const id = await create(2_500);
+    const result = await updateTransfer(
+      id,
+      { ...transfer(5_000), fromAccountId: bri, toAccountId: bni, amount: 200_000, date: "2026-12-10" },
+      { today: TODAY },
+    );
+    expect(result).toEqual({ ok: true, id });
+
+    const [tf] = await db.select().from(transactions).where(eq(transactions.id, id));
+    expect(tf).toMatchObject({ amount: 200_000, accountId: bri, toAccountId: bni, date: "2026-12-10" });
+    expect(await feeOf(id)).toMatchObject({
+      amount: 5_000,
+      accountId: bri,
+      date: "2026-12-10",
+      note: "Biaya admin transfer ke BNI",
+    });
+  });
+
+  it("biaya admin ditambah kalau sebelumnya tidak ada, dan dihapus kalau dikosongkan", async () => {
+    const id = await create(0);
+    expect(await feeOf(id)).toBeNull();
+
+    await updateTransfer(id, transfer(1_000), { today: TODAY });
+    expect(await feeOf(id)).toMatchObject({ amount: 1_000 });
+
+    await updateTransfer(id, transfer(0), { today: TODAY });
+    expect(await feeOf(id)).toBeNull();
+    expect(await db.select().from(transactions)).toHaveLength(1);
+  });
+
+  it("menolak akun sama dan transaksi yang bukan transfer", async () => {
+    const id = await create(0);
+    expect(await updateTransfer(id, { ...transfer(0), toAccountId: bni }, { today: TODAY })).toMatchObject({
+      ok: false,
+      field: "toAccountId",
+    });
+
+    const other = await createIncomeExpense(expense(), { today: TODAY });
+    if (!other.ok) throw new Error("gagal membuat data tes");
+    expect(await updateTransfer(other.id, transfer(0), { today: TODAY })).toMatchObject({ ok: false });
   });
 });
