@@ -157,7 +157,7 @@ function TransactionList({ rows, filtered, month }: { rows: Row[]; filtered: boo
       {[...days].map(([date, dayRows]) => (
         <ListSection key={date} title={formatHari(date)}>
           {dayRows.map((t) => (
-            <TransactionRow key={t.id} t={t} showDate={false} />
+            <TransactionRow key={t.id} t={t} showDate={false} href={`/riwayat/${t.id}`} />
           ))}
         </ListSection>
       ))}

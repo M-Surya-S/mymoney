@@ -141,3 +141,13 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
 
   return { ok: true, id };
 }
+
+/**
+ * Hapus satu transaksi. Biaya admin yang tertaut ke transfer ikut terhapus
+ * oleh database (FK parent_id ON DELETE CASCADE), jadi tidak perlu query kedua.
+ */
+export async function deleteTransaction(id: number): Promise<ServiceResult> {
+  const [result] = await db.delete(transactions).where(eq(transactions.id, id));
+  if (result.affectedRows === 0) return { ok: false, error: "Transaksi tidak ditemukan." };
+  return { ok: true, id };
+}

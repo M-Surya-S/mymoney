@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, SlidersHorizontal } from "lucide-react";
-import { ListItem } from "@/components/list";
+import { ListItem, ListLink } from "@/components/list";
 import { formatTanggal } from "@/lib/date";
 import { formatRupiah } from "@/lib/money";
 import type { TransactionRow as Row } from "@/lib/services/transaction-list";
@@ -13,7 +13,16 @@ const TX_STYLE = {
 } as const;
 
 /** Satu baris transaksi: ikon jenis, pos/jenis, akun, catatan, dan nominal bertanda. */
-export function TransactionRow({ t, showDate = true }: { t: Row; showDate?: boolean }) {
+export function TransactionRow({
+  t,
+  showDate = true,
+  href,
+}: {
+  t: Row;
+  showDate?: boolean;
+  /** Kalau diisi, baris bisa diketuk (misalnya ke halaman detail). */
+  href?: string;
+}) {
   const title =
     t.type === "transfer" ? "Transfer" : t.type === "adjustment" ? "Penyesuaian saldo" : t.categoryName;
   const where = t.type === "transfer" ? `${t.accountName} → ${t.toAccountName}` : t.accountName;
@@ -35,16 +44,15 @@ export function TransactionRow({ t, showDate = true }: { t: Row; showDate?: bool
       <span className="text-muted-foreground">{formatRupiah(t.amount)}</span>
     );
 
-  return (
-    <ListItem
-      leading={
-        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", className)}>
-          <Icon className="size-4" aria-hidden />
-        </span>
-      }
-      title={title}
-      subtitle={subtitle}
-      trailing={amount}
-    />
-  );
+  const row = {
+    leading: (
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", className)}>
+        <Icon className="size-4" aria-hidden />
+      </span>
+    ),
+    title,
+    subtitle,
+    trailing: amount,
+  };
+  return href ? <ListLink href={href} {...row} /> : <ListItem {...row} />;
 }

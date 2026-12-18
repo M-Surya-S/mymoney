@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { ADMIN_FEE_SLUG, accounts, categories, transactions } from "@/db/schema";
 import { calculateBalance } from "@/lib/balance";
 import { resetDb } from "@/test/db";
-import { createIncomeExpense, createTransfer } from "./transactions";
+import { createIncomeExpense, createTransfer, deleteTransaction } from "./transactions";
 
 const TODAY = "2026-12-18";
 
@@ -228,5 +228,55 @@ describe("createTransfer", () => {
       field: "fee",
     });
     expect(await allRows()).toHaveLength(0);
+  });
+});
+
+describe("deleteTransaction", () => {
+  let bni: number;
+  let adminFee: number;
+
+  beforeEach(async () => {
+    bni = await insertAccount("BNI");
+    const [{ id }] = await db
+      .insert(categories)
+      .values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
+      .$returningId();
+    adminFee = id;
+  });
+
+  const transferWithFee = () =>
+    createTransfer(
+      { amount: 850_000, fromAccountId: bni, toAccountId: mandiri, fee: 2_500, date: TODAY, note: null },
+      { today: TODAY },
+    );
+  const count = async () => (await db.select().from(transactions)).length;
+
+  it("menghapus pemasukan/pengeluaran", async () => {
+    const created = await createIncomeExpense(expense(), { today: TODAY });
+    if (!created.ok) throw new Error("gagal membuat data tes");
+    expect(await deleteTransaction(created.id)).toEqual({ ok: true, id: created.id });
+    expect(await count()).toBe(0);
+  });
+
+  it("menghapus transfer ikut menghapus biaya admin yang tertaut", async () => {
+    const created = await transferWithFee();
+    if (!created.ok) throw new Error("gagal membuat data tes");
+    expect(await count()).toBe(2);
+    expect((await deleteTransaction(created.id)).ok).toBe(true);
+    expect(await count()).toBe(0);
+  });
+
+  it("menghapus biaya admin saja tidak menghapus transfernya", async () => {
+    const created = await transferWithFee();
+    if (!created.ok) throw new Error("gagal membuat data tes");
+    const [fee] = await db.select().from(transactions).where(eq(transactions.categoryId, adminFee));
+    expect((await deleteTransaction(fee.id)).ok).toBe(true);
+    const rest = await db.select().from(transactions);
+    expect(rest).toHaveLength(1);
+    expect(rest[0]).toMatchObject({ id: created.id, type: "transfer" });
+  });
+
+  it("transaksi yang tidak ada", async () => {
+    expect(await deleteTransaction(99_999)).toEqual({ ok: false, error: "Transaksi tidak ditemukan." });
   });
 });

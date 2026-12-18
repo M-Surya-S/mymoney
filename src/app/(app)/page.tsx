@@ -161,7 +161,7 @@ async function Dashboard() {
         {recent.length === 0 ? (
           <li className="px-4 py-3 text-sm text-muted-foreground">Belum ada transaksi.</li>
         ) : (
-          recent.map((t) => <TransactionRow key={t.id} t={t} />)
+          recent.map((t) => <TransactionRow key={t.id} t={t} href={`/riwayat/${t.id}`} />)
         )}
       </ListSection>
     </div>

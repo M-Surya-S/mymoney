@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { accounts, categories, transactions } from "@/db/schema";
 import type { HistoryFilters } from "@/lib/validation/history";
 import { resetDb } from "@/test/db";
-import { listTransactions } from "./transaction-list";
+import { getTransactionDetail, listTransactions } from "./transaction-list";
 
 let bni: number;
 let mandiri: number;
@@ -65,5 +65,37 @@ describe("listTransactions", () => {
   it("baris membawa nama akun tujuan dan pos", async () => {
     const [, tf] = await listTransactions(noFilter);
     expect(tf).toMatchObject({ accountName: "BNI", toAccountName: "Mandiri", categoryName: null });
+  });
+});
+
+describe("getTransactionDetail", () => {
+  it("transfer membawa biaya admin tertautnya; biaya admin membawa id transfernya", async () => {
+    const [{ id: transferId }] = await db
+      .insert(transactions)
+      .values({ type: "transfer", amount: 50_000, accountId: bni, toAccountId: mandiri, date: "2026-12-15" })
+      .$returningId();
+    const [{ id: feeId }] = await db
+      .insert(transactions)
+      .values({
+        type: "expense",
+        amount: 2_500,
+        accountId: bni,
+        categoryId: harian,
+        parentId: transferId,
+        date: "2026-12-15",
+      })
+      .$returningId();
+
+    const transfer = await getTransactionDetail(transferId);
+    expect(transfer?.tx).toMatchObject({ id: transferId, toAccountName: "Mandiri" });
+    expect(transfer?.fee).toMatchObject({ id: feeId, amount: 2_500 });
+
+    const fee = await getTransactionDetail(feeId);
+    expect(fee?.tx).toMatchObject({ id: feeId, parentId: transferId });
+    expect(fee?.fee).toBeNull();
+  });
+
+  it("null kalau tidak ada", async () => {
+    expect(await getTransactionDetail(99_999)).toBeNull();
   });
 });

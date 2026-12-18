@@ -58,3 +58,16 @@ export function listTransactions(filters: HistoryFilters) {
 
   return selectTransactionRows(and(...conditions));
 }
+
+/**
+ * Satu transaksi untuk halaman detail. Untuk transfer, `fee` berisi biaya
+ * admin yang tertaut (atau null). Biaya admin sendiri punya `parentId`.
+ */
+export async function getTransactionDetail(id: number) {
+  const [[tx], [fee]] = await Promise.all([
+    selectTransactionRows(eq(transactions.id, id)),
+    selectTransactionRows(eq(transactions.parentId, id)).limit(1),
+  ]);
+  if (!tx) return null;
+  return { tx, fee: fee ?? null };
+}

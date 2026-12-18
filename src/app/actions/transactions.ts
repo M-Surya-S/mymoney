@@ -1,11 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
 import { todayInWITA } from "@/lib/date";
-import { readForm, serviceErrorState, validationErrorState, type FormState } from "@/lib/form-state";
+import {
+  assertId,
+  readForm,
+  serviceErrorState,
+  validationErrorState,
+  type FormState,
+} from "@/lib/form-state";
 import { formatRupiah } from "@/lib/money";
-import { createIncomeExpense, createTransfer } from "@/lib/services/transactions";
+import { createIncomeExpense, createTransfer, deleteTransaction } from "@/lib/services/transactions";
 import { IncomeExpenseSchema, TransferSchema } from "@/lib/validation/transaction";
 
 const FIELDS = ["type", "amount", "accountId", "categoryId", "date", "note"] as const;
@@ -56,4 +63,17 @@ export async function createTransferAction(
     // Akun asal, akun tujuan, dan tanggal dipertahankan.
     values: { fromAccountId: values.fromAccountId, toAccountId: values.toAccountId, date: values.date },
   };
+}
+
+/**
+ * Hapus transaksi lalu kembali ke Riwayat bulan transaksi itu.
+ * id dan bulan diikat lewat .bind() di halaman, jadi diperiksa lagi di sini.
+ */
+export async function deleteTransactionAction(id: number, month: string): Promise<FormState> {
+  await requireAuth();
+  const result = await deleteTransaction(assertId(id));
+  if (!result.ok) return serviceErrorState(result);
+
+  revalidatePath("/", "layout");
+  redirect(/^\d{4}-\d{2}$/.test(month) ? `/riwayat?bulan=${month}` : "/riwayat");
 }
