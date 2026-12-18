@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { TransactionRow } from "@/components/transaction-row";
 import { ACCOUNT_TYPES } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
-import { addMonths, formatBulan, formatHari, todayInWITA } from "@/lib/date";
+import { addMonths, formatHari, todayInWITA } from "@/lib/date";
 import { ACCOUNT_TYPE_LABELS } from "@/lib/labels";
 import { formatRupiah } from "@/lib/money";
 import { listAccounts } from "@/lib/services/accounts";
@@ -16,6 +16,7 @@ import { listTransactions, type TransactionRow as Row } from "@/lib/services/tra
 import { cn } from "@/lib/utils";
 import { parseHistoryFilters, toHistoryQuery, type HistoryFilters as Filters } from "@/lib/validation/history";
 import { HistoryFilters } from "./history-filters";
+import { MonthPicker } from "./month-picker";
 
 export const metadata: Metadata = { title: "Riwayat · MyMoney" };
 
@@ -62,9 +63,15 @@ async function History({ searchParams }: { searchParams: PageProps<"/riwayat">["
       })),
   );
 
+  // Transaksi tidak boleh sebelum saldo awal akun, jadi bulan paling awal yang
+  // mungkin punya data adalah bulan saldo awal akun tertua.
+  const currentMonth = today.slice(0, 7);
+  const oldest = accounts.reduce((min, a) => (a.openingDate < min ? a.openingDate : min), today);
+  const minMonth = [oldest.slice(0, 7), filters.month].sort()[0];
+
   return (
     <>
-      <MonthNav filters={filters} currentMonth={today.slice(0, 7)} />
+      <MonthNav filters={filters} currentMonth={currentMonth} minMonth={minMonth} />
       <HistoryFilters filters={filters} accountOptions={accountOptions} categoryOptions={categoryOptions}>
         <TransactionList
           rows={rows}
@@ -76,20 +83,37 @@ async function History({ searchParams }: { searchParams: PageProps<"/riwayat">["
   );
 }
 
-/** Pindah bulan lewat tautan biasa: filter lain ikut terbawa di URL. */
-function MonthNav({ filters, currentMonth }: { filters: Filters; currentMonth: string }) {
+/**
+ * Pindah bulan: panah ‹ › untuk bulan sebelah, atau ketuk judul bulan untuk
+ * memilih tahun dan bulan mana pun. Filter lain ikut terbawa di URL.
+ */
+function MonthNav({
+  filters,
+  currentMonth,
+  minMonth,
+}: {
+  filters: Filters;
+  currentMonth: string;
+  minMonth: string;
+}) {
   const href = (month: string) => `/riwayat?${toHistoryQuery({ ...filters, month })}`;
-  const isCurrent = filters.month >= currentMonth;
   const arrow = "flex size-11 items-center justify-center rounded-xl active:bg-muted";
+  const disabledArrow = cn(arrow, "text-muted-foreground/40");
 
   return (
     <div className="mb-5 flex items-center justify-between rounded-2xl border bg-background p-1.5">
-      <Link href={href(addMonths(filters.month, -1))} className={arrow} aria-label="Bulan sebelumnya">
-        <ChevronLeft className="size-5" aria-hidden />
-      </Link>
-      <h2 className="text-base font-semibold">{formatBulan(`${filters.month}-01`)}</h2>
-      {isCurrent ? (
-        <span className={cn(arrow, "text-muted-foreground/40")} aria-hidden>
+      {filters.month <= minMonth ? (
+        <span className={disabledArrow} aria-hidden>
+          <ChevronLeft className="size-5" />
+        </span>
+      ) : (
+        <Link href={href(addMonths(filters.month, -1))} className={arrow} aria-label="Bulan sebelumnya">
+          <ChevronLeft className="size-5" aria-hidden />
+        </Link>
+      )}
+      <MonthPicker filters={filters} currentMonth={currentMonth} minMonth={minMonth} />
+      {filters.month >= currentMonth ? (
+        <span className={disabledArrow} aria-hidden>
           <ChevronRight className="size-5" />
         </span>
       ) : (
@@ -128,16 +152,7 @@ function TransactionList({ rows, filtered, month }: { rows: Row[]; filtered: boo
 
   return (
     <>
-      <dl className="mb-7 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-emerald-50 px-4 py-3.5 text-emerald-800">
-          <dt className="text-sm">Pemasukan</dt>
-          <dd className="mt-1 text-lg font-semibold tabular-nums">{formatRupiah(sum("income"))}</dd>
-        </div>
-        <div className="rounded-2xl bg-red-50 px-4 py-3.5 text-red-700">
-          <dt className="text-sm">Pengeluaran</dt>
-          <dd className="mt-1 text-lg font-semibold tabular-nums">{formatRupiah(sum("expense"))}</dd>
-        </div>
-      </dl>
+      <MonthSummary income={sum("income")} expense={sum("expense")} />
 
       {[...days].map(([date, dayRows]) => (
         <ListSection key={date} title={formatHari(date)}>
@@ -147,5 +162,50 @@ function TransactionList({ rows, filtered, month }: { rows: Row[]; filtered: boo
         </ListSection>
       ))}
     </>
+  );
+}
+
+/**
+ * Pemasukan vs pengeluaran: dua angka, satu bar yang dibagi sebanding nominal
+ * (hijau = masuk, merah = keluar), dan selisihnya. Angka memakai warna teks
+ * biasa; warna hanya pada titik dan bar, jadi tetap terbaca tanpa warna.
+ */
+function MonthSummary({ income, expense }: { income: number; expense: number }) {
+  const net = income - expense;
+  const empty = income === 0 && expense === 0;
+
+  return (
+    <section aria-label="Ringkasan" className="mb-7 rounded-2xl border bg-background p-4">
+      <dl className="flex justify-between gap-4">
+        <div>
+          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+            Pemasukan
+          </dt>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums">{formatRupiah(income)}</dd>
+        </div>
+        <div className="text-right">
+          <dt className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
+            <span className="size-2 rounded-full bg-red-500" aria-hidden />
+            Pengeluaran
+          </dt>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums">{formatRupiah(expense)}</dd>
+        </div>
+      </dl>
+
+      {/* flex-grow sebanding nominal: bar hijau dan merah berbagi lebar sesuai porsinya. */}
+      <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        {!empty && income > 0 && <div className="bg-emerald-500" style={{ flexGrow: income }} />}
+        {!empty && expense > 0 && <div className="bg-red-500" style={{ flexGrow: expense }} />}
+      </div>
+
+      <p className="mt-3 flex justify-between border-t pt-3 text-sm">
+        <span className="text-muted-foreground">Selisih</span>
+        <span className={cn("font-semibold tabular-nums", net >= 0 ? "text-emerald-700" : "text-red-600")}>
+          {net > 0 ? "+" : ""}
+          {formatRupiah(net)}
+        </span>
+      </p>
+    </section>
   );
 }
