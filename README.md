@@ -139,8 +139,3 @@ drizzle/            file migrasi SQL
 scripts/            auth-setup, database demo, screenshot
 docs/               PRD dan screenshot
 ```
-
-## Deploy
-
-Aplikasi ini untuk satu pengguna dan dijalankan di home server tanpa Docker: Node.js 22 +
-PM2/systemd + MySQL, diakses lewat Tailscale. Port 3000 dan 3306 tidak dibuka ke internet.

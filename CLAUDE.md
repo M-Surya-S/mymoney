@@ -24,7 +24,6 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 - **Pos Nongkrong digabung ke Harian.**
 - **Mutasi data memakai Server Actions.** Tidak ada REST API terpisah di versi 1.
 - **Login:** satu password (hash di env) + session cookie httpOnly bertanda tangan, berlaku 30 hari. Tanpa Auth.js.
-- **Deploy nanti tanpa Docker:** Node.js 22 + PM2/systemd + MySQL langsung di home server, diakses lewat Tailscale. Port 3000 dan 3306 tidak boleh dibuka ke internet.
 
 ## Rencana tahap versi 1
 
