@@ -91,6 +91,7 @@ export function AccountForm({ action, initial, today, submitLabel }: Props) {
           defaultValue={values.openingDate}
           today={today}
           max={today}
+          showShortcuts={false}
           {...invalidProps("openingDate", errors.openingDate)}
         />
       </FormField>
