@@ -59,7 +59,7 @@ export function IncomeExpenseForm({
 
       {/* `key` berganti setiap kali tersimpan, sehingga React membuat ulang
           kolom-kolom ini: nominal, pos, dan catatan kembali kosong. */}
-      <Fields key={state.savedId ?? "new"} state={state} {...props} />
+      <Fields key={state.savedId ?? "new"} state={state} resetValues={initialValues} {...props} />
 
       {state.message && (
         <p role="alert" className="text-sm text-destructive">
@@ -74,8 +74,18 @@ export function IncomeExpenseForm({
   );
 }
 
-function Fields({ state, type, accounts, categories, today }: Props & { state: FormState }) {
+function Fields({
+  state,
+  resetValues = {},
+  type,
+  accounts,
+  categories,
+  today,
+}: Props & { state: FormState; resetValues?: Record<string, string> }) {
   const values = state.values ?? {};
+  // Setelah tersimpan, kolom kembali ke isian awal (misalnya dari tombol cepat),
+  // jadi preset yang sama bisa langsung dipakai lagi.
+  const reset = (field: string) => resetValues[field] ?? "";
   const errors = state.errors ?? {};
   const visibleCategories = categories.filter((c) => c.kind === type);
 
@@ -85,7 +95,7 @@ function Fields({ state, type, accounts, categories, today }: Props & { state: F
         <MoneyInput
           id="amount"
           name="amount"
-          defaultValue={state.savedId ? "" : values.amount}
+          defaultValue={state.savedId ? reset("amount") : values.amount}
           autoFocus
           required
           className="h-12 text-lg"
@@ -110,7 +120,7 @@ function Fields({ state, type, accounts, categories, today }: Props & { state: F
           id="categoryId"
           name="categoryId"
           placeholder="Pilih pos"
-          defaultValue={state.savedId ? "" : (values.categoryId ?? "")}
+          defaultValue={state.savedId ? reset("categoryId") : (values.categoryId ?? "")}
           required
           options={visibleCategories.map((c) => ({ value: String(c.id), label: c.name }))}
           {...invalidProps("categoryId", errors.categoryId)}
@@ -132,7 +142,7 @@ function Fields({ state, type, accounts, categories, today }: Props & { state: F
         <Input
           id="note"
           name="note"
-          defaultValue={state.savedId ? "" : values.note}
+          defaultValue={state.savedId ? reset("note") : values.note}
           maxLength={255}
           placeholder="Misal: tahu, tepung"
           className="h-11"

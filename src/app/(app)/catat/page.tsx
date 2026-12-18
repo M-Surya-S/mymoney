@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth";
 import { todayInWITA } from "@/lib/date";
 import { listAccounts } from "@/lib/services/accounts";
 import { listCategories } from "@/lib/services/categories";
+import { listQuickPresets } from "@/lib/services/presets";
 import { CatatForms } from "./catat-forms";
 
 export const metadata: Metadata = { title: "Catat · MyMoney" };
@@ -22,7 +23,11 @@ export default function CatatPage() {
 
 async function CatatForm() {
   await requireAuth();
-  const [accounts, categories] = await Promise.all([listAccounts(), listCategories()]);
+  const [accounts, categories, presets] = await Promise.all([
+    listAccounts(),
+    listCategories(),
+    listQuickPresets(),
+  ]);
 
   // Hanya data yang dibutuhkan form yang dikirim ke Client Component,
   // dan akun/pos yang diarsipkan tidak ditampilkan.
@@ -34,6 +39,7 @@ async function CatatForm() {
       categories={categories
         .filter((c) => !c.archivedAt)
         .map(({ id, name, kind }) => ({ id, name, kind }))}
+      presets={presets}
       today={todayInWITA()}
     />
   );

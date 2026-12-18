@@ -41,7 +41,9 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
    - 6a. Daftar riwayat per tanggal + filter bulan, akun, pos, jenis (filter disimpan di URL). (selesai)
    - 6b. Hapus transaksi dengan konfirmasi; menghapus transfer ikut menghapus biaya admin tertaut. (selesai) Detail di `/riwayat/[id]`.
    - 6c. Edit transaksi (pemasukan/pengeluaran dan transfer beserta biaya admin). (selesai) Jenis tidak bisa diganti; biaya admin diedit lewat transfernya.
-7. Tombol cepat (F4).
+7. Tombol cepat (F4), dipecah jadi sub-tahap:
+   - 7a. Tombol preset di `/catat`: mengisi jenis, akun, pos, catatan, dan nominal (kalau ada), fokus ke nominal; setelah simpan form kembali ke isian preset. Preset dengan akun/pos diarsipkan disembunyikan. (selesai)
+   - 7b. Kelola preset di Pengaturan (tambah, ubah, hapus, urutan).
 8. Penutup: ekspor CSV, penyesuaian saldo, README, dan pengamanan akhir:
    - Aktifkan lagi batas percobaan login di semua environment, termasuk `next dev`: maksimal 5 kali gagal dalam 15 menit. Hapus pengecualian `rateLimitEnabled` di `src/app/actions/auth.ts`.
 
