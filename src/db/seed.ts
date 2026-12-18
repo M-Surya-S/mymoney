@@ -5,7 +5,14 @@ import "./load-env";
 import { sql } from "drizzle-orm";
 import { todayInWITA } from "../lib/date";
 import { db, pool } from "./index";
-import { accounts, categories, presets, type AccountType, type CategoryKind } from "./schema";
+import {
+  ADMIN_FEE_SLUG,
+  accounts,
+  categories,
+  presets,
+  type AccountType,
+  type CategoryKind,
+} from "./schema";
 
 const today = todayInWITA();
 
@@ -23,12 +30,12 @@ const ACCOUNTS: { name: string; type: AccountType; openingBalance: number }[] = 
   { name: "Tunai", type: "cash", openingBalance: 0 },
 ];
 
-const CATEGORIES: { name: string; kind: CategoryKind }[] = [
+const CATEGORIES: { name: string; kind: CategoryKind; slug?: string }[] = [
   { name: "Kiriman Ibu", kind: "expense" },
   { name: "Harian", kind: "expense" },
   { name: "Motor & lain-lain", kind: "expense" },
   { name: "Hobi", kind: "expense" },
-  { name: "Biaya admin", kind: "expense" },
+  { name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG },
   { name: "Lain-lain", kind: "expense" },
   { name: "Gaji magang", kind: "income" },
   { name: "Pemasukan lain", kind: "income" },

@@ -49,9 +49,18 @@ export const categories = mysqlTable(
     kind: mysqlEnum("kind", CATEGORY_KINDS).notNull(),
     sortOrder: int("sort_order").notNull().default(0),
     archivedAt: timestamp("archived_at"),
+    // Penanda pos sistem yang dicari aplikasi, terlepas dari namanya.
+    // Contoh: "admin_fee" untuk pos Biaya admin. Pos biasa: NULL.
+    slug: varchar("slug", { length: 30 }),
   },
-  (t) => [uniqueIndex("categories_name_kind_unique").on(t.name, t.kind)],
+  (t) => [
+    uniqueIndex("categories_name_kind_unique").on(t.name, t.kind),
+    uniqueIndex("categories_slug_unique").on(t.slug),
+  ],
 );
+
+/** Pos sistem: tidak bisa diarsipkan atau dihapus. */
+export const ADMIN_FEE_SLUG = "admin_fee";
 
 export const transactions = mysqlTable(
   "transactions",

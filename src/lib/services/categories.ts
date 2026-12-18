@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, count, eq, max } from "drizzle-orm";
+import { and, asc, count, eq, isNull, max } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, presets, transactions } from "@/db/schema";
 import type { CategoryCreateInput, CategoryUpdateInput } from "@/lib/validation/category";
@@ -53,6 +53,12 @@ export async function getCategoryUsage(id: number) {
 
 /** Hanya pos yang belum dipakai yang boleh dihapus; selain itu arsipkan. */
 export async function deleteCategory(id: number): Promise<ServiceResult> {
+  if ((await getCategory(id))?.slug) {
+    return {
+      ok: false,
+      error: "Pos ini dipakai otomatis untuk biaya admin transfer, jadi tidak bisa dihapus.",
+    };
+  }
   const usage = await getCategoryUsage(id);
   if (usage.transactions > 0) {
     return { ok: false, error: "Pos ini sudah punya transaksi. Arsipkan saja." };
@@ -64,9 +70,10 @@ export async function deleteCategory(id: number): Promise<ServiceResult> {
   return { ok: true, id };
 }
 
+/** Pos sistem (punya slug) tidak ikut diarsipkan. */
 export async function setCategoryArchived(id: number, archived: boolean): Promise<void> {
   await db
     .update(categories)
     .set({ archivedAt: archived ? new Date() : null })
-    .where(eq(categories.id, id));
+    .where(and(eq(categories.id, id), isNull(categories.slug)));
 }

@@ -44,30 +44,37 @@ async function EditCategory({ params }: { params: Promise<{ id: string }> }) {
         kindEditable={false}
         submitLabel="Simpan perubahan"
       />
-      <div className="flex flex-col gap-4 border-t pt-6">
-        <ArchiveButton
-          archived={archived}
-          action={setCategoryArchivedAction.bind(null, id, !archived)}
-          hint={
-            archived
-              ? "Pos akan muncul lagi di pilihan saat mencatat transaksi."
-              : "Pos disembunyikan dari pilihan saat mencatat. Transaksi lamanya tetap ada."
-          }
-        />
-        {canDelete ? (
-          <DeleteButton
-            action={deleteCategoryAction.bind(null, id)}
-            label="Hapus pos"
-            confirmMessage={`Hapus pos "${category.name}"? Tindakan ini tidak bisa dibatalkan.`}
+      {category.slug ? (
+        <p className="border-t pt-6 text-xs text-muted-foreground">
+          Pos sistem: dipakai otomatis untuk biaya admin transfer. Namanya boleh diubah, tapi pos ini
+          tidak bisa diarsipkan atau dihapus.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-4 border-t pt-6">
+          <ArchiveButton
+            archived={archived}
+            action={setCategoryArchivedAction.bind(null, id, !archived)}
+            hint={
+              archived
+                ? "Pos akan muncul lagi di pilihan saat mencatat transaksi."
+                : "Pos disembunyikan dari pilihan saat mencatat. Transaksi lamanya tetap ada."
+            }
           />
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            {usage.transactions > 0
-              ? `Pos ini punya ${usage.transactions} transaksi, jadi tidak bisa dihapus. Arsipkan saja.`
-              : "Pos ini dipakai tombol cepat, jadi belum bisa dihapus."}
-          </p>
-        )}
-      </div>
+          {canDelete ? (
+            <DeleteButton
+              action={deleteCategoryAction.bind(null, id)}
+              label="Hapus pos"
+              confirmMessage={`Hapus pos "${category.name}"? Tindakan ini tidak bisa dibatalkan.`}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {usage.transactions > 0
+                ? `Pos ini punya ${usage.transactions} transaksi, jadi tidak bisa dihapus. Arsipkan saja.`
+                : "Pos ini dipakai tombol cepat, jadi belum bisa dihapus."}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

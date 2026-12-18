@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { accounts, presets, transactions } from "@/db/schema";
+import { ADMIN_FEE_SLUG, accounts, categories, presets, transactions } from "@/db/schema";
 import { resetDb } from "@/test/db";
 import {
   createCategory,
@@ -83,5 +83,22 @@ describe("categories service", () => {
     expect((await getCategory(id))?.archivedAt).toBeInstanceOf(Date);
     await setCategoryArchived(id, false);
     expect((await getCategory(id))?.archivedAt).toBeNull();
+  });
+});
+
+describe("pos sistem (Biaya admin)", () => {
+  it("tidak bisa dihapus atau diarsipkan, tapi bisa diganti nama", async () => {
+    const [{ id }] = await db
+      .insert(categories)
+      .values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
+      .$returningId();
+
+    expect(await deleteCategory(id)).toEqual({
+      ok: false,
+      error: "Pos ini dipakai otomatis untuk biaya admin transfer, jadi tidak bisa dihapus.",
+    });
+    await setCategoryArchived(id, true);
+    expect((await getCategory(id))?.archivedAt).toBeNull();
+    expect((await renameCategory(id, { name: "Admin bank" })).ok).toBe(true);
   });
 });

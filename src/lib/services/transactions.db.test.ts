@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { accounts, categories, transactions } from "@/db/schema";
+import { ADMIN_FEE_SLUG, accounts, categories, transactions } from "@/db/schema";
+import { calculateBalance } from "@/lib/balance";
 import { resetDb } from "@/test/db";
-import { createIncomeExpense } from "./transactions";
+import { createIncomeExpense, createTransfer } from "./transactions";
 
 const TODAY = "2026-12-18";
 
@@ -107,5 +108,125 @@ describe("createIncomeExpense", () => {
   it("menolak tanggal setelah hari ini", async () => {
     const result = await createIncomeExpense({ ...expense(), date: "2026-12-19" }, { today: TODAY });
     expect(result).toEqual({ ok: false, field: "date", error: "Tanggal tidak boleh setelah hari ini." });
+  });
+});
+
+describe("createTransfer", () => {
+  let bni: number;
+  let adminFee: number;
+
+  beforeEach(async () => {
+    bni = await insertAccount("BNI");
+    const [{ id }] = await db
+      .insert(categories)
+      .values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
+      .$returningId();
+    adminFee = id;
+  });
+
+  const transfer = () => ({
+    amount: 850_000,
+    fromAccountId: bni,
+    toAccountId: mandiri,
+    fee: 0,
+    date: TODAY,
+    note: "gajian",
+  });
+
+  const allRows = () => db.select().from(transactions).orderBy(asc(transactions.id));
+
+  it("transfer tanpa biaya admin: satu baris transfer", async () => {
+    const result = await createTransfer(transfer(), { today: TODAY });
+    expect(result.ok).toBe(true);
+
+    const rows = await allRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      type: "transfer",
+      amount: 850_000,
+      accountId: bni,
+      toAccountId: mandiri,
+      categoryId: null,
+      parentId: null,
+      note: "gajian",
+    });
+  });
+
+  it("transfer dengan biaya admin: biaya jadi pengeluaran dari akun asal, tertaut ke transfernya", async () => {
+    const result = await createTransfer({ ...transfer(), fee: 2_500 }, { today: TODAY });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const rows = await allRows();
+    expect(rows).toHaveLength(2);
+    const [parent, fee] = rows;
+    expect(parent).toMatchObject({ id: result.id, type: "transfer", amount: 850_000 });
+    expect(fee).toMatchObject({
+      type: "expense",
+      amount: 2_500,
+      accountId: bni,
+      toAccountId: null,
+      categoryId: adminFee,
+      parentId: result.id,
+      date: TODAY,
+    });
+
+    // Saldo: asal berkurang nominal + biaya, tujuan bertambah nominal saja.
+    expect(calculateBalance(bni, 1_000_000, rows)).toBe(1_000_000 - 850_000 - 2_500);
+    expect(calculateBalance(mandiri, 0, rows)).toBe(850_000);
+  });
+
+  it("gagal bersama: kalau biaya admin gagal disimpan, transfer juga batal", async () => {
+    // Trigger di database tes yang menolak setiap baris biaya admin (parent_id terisi).
+    await db.execute(sql.raw("DROP TRIGGER IF EXISTS fail_fee"));
+    await db.execute(
+      sql.raw(`CREATE TRIGGER fail_fee BEFORE INSERT ON transactions FOR EACH ROW
+        BEGIN
+          IF NEW.parent_id IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'gagal disengaja';
+          END IF;
+        END`),
+    );
+    try {
+      await expect(createTransfer({ ...transfer(), fee: 2_500 }, { today: TODAY })).rejects.toThrow();
+      expect(await allRows()).toHaveLength(0);
+    } finally {
+      await db.execute(sql.raw("DROP TRIGGER IF EXISTS fail_fee"));
+    }
+  });
+
+  it("menolak akun yang sama, diarsipkan, atau tidak ada", async () => {
+    const old = await insertAccount("Lama", "2026-12-01", true);
+    for (const [patch, field] of [
+      [{ toAccountId: bni }, "toAccountId"],
+      [{ fromAccountId: old }, "fromAccountId"],
+      [{ toAccountId: old }, "toAccountId"],
+      [{ toAccountId: 99_999 }, "toAccountId"],
+    ] as const) {
+      expect(await createTransfer({ ...transfer(), ...patch }, { today: TODAY })).toMatchObject({
+        ok: false,
+        field,
+      });
+    }
+    expect(await allRows()).toHaveLength(0);
+  });
+
+  it("menolak tanggal sebelum saldo awal salah satu akun atau setelah hari ini", async () => {
+    const baru = await insertAccount("Baru", "2026-12-10");
+    expect(
+      await createTransfer({ ...transfer(), toAccountId: baru, date: "2026-12-05" }, { today: TODAY }),
+    ).toMatchObject({ ok: false, field: "date" });
+    expect(
+      await createTransfer({ ...transfer(), date: "2026-12-19" }, { today: TODAY }),
+    ).toMatchObject({ ok: false, field: "date" });
+  });
+
+  it("menolak biaya admin kalau pos Biaya admin tidak ada", async () => {
+    await db.delete(categories).where(eq(categories.id, adminFee));
+    expect(await createTransfer({ ...transfer(), fee: 2_500 }, { today: TODAY })).toMatchObject({
+      ok: false,
+      field: "fee",
+    });
+    expect(await allRows()).toHaveLength(0);
   });
 });

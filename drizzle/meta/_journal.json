@@ -8,6 +8,13 @@
       "when": 1797581468137,
       "tag": "0000_elite_tombstone",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1797586991379,
+      "tag": "0001_regular_dust",
+      "breakpoints": true
     }
   ]
 }

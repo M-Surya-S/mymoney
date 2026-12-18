@@ -40,3 +40,30 @@ export const IncomeExpenseSchema = z.object({
 });
 
 export type IncomeExpenseInput = z.output<typeof IncomeExpenseSchema>;
+
+/** Biaya admin opsional: kosong = 0. */
+const optionalFee = z.string().transform((value, ctx) => {
+  if (value.trim() === "") return 0;
+  const amount = parseRupiah(value);
+  if (amount === null) {
+    ctx.addIssue({ code: "custom", message: "Biaya admin tidak valid. Contoh: 2.500" });
+    return z.NEVER;
+  }
+  return amount;
+});
+
+export const TransferSchema = z
+  .object({
+    amount: positiveAmount,
+    fromAccountId: selectedId("Pilih akun asal."),
+    toAccountId: selectedId("Pilih akun tujuan."),
+    fee: optionalFee,
+    date,
+    note,
+  })
+  .refine((t) => t.fromAccountId !== t.toAccountId, {
+    path: ["toAccountId"],
+    message: "Akun tujuan harus berbeda dari akun asal.",
+  });
+
+export type TransferInput = z.output<typeof TransferSchema>;

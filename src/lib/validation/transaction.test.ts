@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IncomeExpenseSchema } from "./transaction";
+import { IncomeExpenseSchema, TransferSchema } from "./transaction";
 
 const base = {
   type: "expense",
@@ -49,5 +49,45 @@ describe("IncomeExpenseSchema", () => {
   it("menolak tanggal tidak valid dan catatan lebih dari 255 karakter", () => {
     expect(IncomeExpenseSchema.safeParse({ ...base, date: "2026-02-30" }).success).toBe(false);
     expect(IncomeExpenseSchema.safeParse({ ...base, note: "x".repeat(256) }).success).toBe(false);
+  });
+});
+
+describe("TransferSchema", () => {
+  const transfer = {
+    amount: "850.000",
+    fromAccountId: "1",
+    toAccountId: "3",
+    fee: "",
+    date: "2026-12-18",
+    note: "",
+  };
+
+  it("biaya admin kosong menjadi 0", () => {
+    expect(TransferSchema.parse(transfer)).toEqual({
+      amount: 850_000,
+      fromAccountId: 1,
+      toAccountId: 3,
+      fee: 0,
+      date: "2026-12-18",
+      note: null,
+    });
+  });
+
+  it("biaya admin diisi", () => {
+    expect(TransferSchema.parse({ ...transfer, fee: "2.500" }).fee).toBe(2_500);
+  });
+
+  it("akun asal dan tujuan harus berbeda", () => {
+    const result = TransferSchema.safeParse({ ...transfer, toAccountId: "1" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ["toAccountId"],
+      message: "Akun tujuan harus berbeda dari akun asal.",
+    });
+  });
+
+  it("menolak nominal 0 dan biaya admin tidak valid", () => {
+    expect(TransferSchema.safeParse({ ...transfer, amount: "0" }).success).toBe(false);
+    expect(TransferSchema.safeParse({ ...transfer, fee: "abc" }).success).toBe(false);
   });
 });
