@@ -1,0 +1,22 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE, getSessionSecret, verifySessionToken } from "@/lib/session-token";
+
+// Proxy (dulu "middleware") berjalan sebelum setiap request dirender.
+// Di sini hanya pemeriksaan cepat dari cookie, tanpa database.
+export function proxy(request: NextRequest) {
+  const isLoginPage = request.nextUrl.pathname === "/login";
+  const loggedIn = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value, getSessionSecret());
+
+  if (!loggedIn && !isLoginPage) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+  if (loggedIn && isLoginPage) {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+  return NextResponse.next();
+}
+
+export const config = {
+  // Semua halaman, kecuali aset statis supaya CSS/JS/gambar tetap termuat.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+};
