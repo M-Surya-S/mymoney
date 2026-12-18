@@ -1,0 +1,28 @@
+# MySQL untuk development lokal saja.
+# Deploy produksi tetap tanpa Docker (lihat CLAUDE.md).
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: mymoney-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes" # user root tanpa password, hanya untuk dev
+      MYSQL_DATABASE: mymoney
+      TZ: Asia/Makassar
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    ports:
+      # Hanya bisa diakses dari laptop ini, tidak dari jaringan.
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mymoney-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mymoney-mysql-data:
