@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatTanggal, isValidIsoDate, todayInWITA } from "./date";
+import { addDays, formatBulan, formatTanggal, isValidIsoDate, monthRange, todayInWITA } from "./date";
 
 describe("addDays", () => {
   it("menambah/mengurangi hari, termasuk lintas bulan dan tahun", () => {
@@ -32,5 +32,18 @@ describe("todayInWITA", () => {
     expect(todayInWITA(new Date("2026-12-18T15:59:00Z"))).toBe("2026-12-18");
     // 16:00 UTC = 00:00 WITA, sudah tanggal 19
     expect(todayInWITA(new Date("2026-12-18T16:00:00Z"))).toBe("2026-12-19");
+  });
+});
+
+describe("monthRange", () => {
+  it("awal bulan sampai awal bulan berikutnya, termasuk pergantian tahun", () => {
+    expect(monthRange("2026-12-18")).toEqual({ start: "2026-12-01", end: "2027-01-01" });
+    expect(monthRange("2026-02-28")).toEqual({ start: "2026-02-01", end: "2026-03-01" });
+  });
+});
+
+describe("formatBulan", () => {
+  it("nama bulan dalam bahasa Indonesia", () => {
+    expect(formatBulan("2026-12-18")).toBe("Desember 2026");
   });
 });

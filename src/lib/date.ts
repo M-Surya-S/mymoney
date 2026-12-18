@@ -40,3 +40,23 @@ export function formatTanggal(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   return displayDateFormatter.format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** Rentang bulan dari tanggal "YYYY-MM-DD": awal bulan dan awal bulan berikutnya. */
+export function monthRange(isoDate: string): { start: string; end: string } {
+  const [y, m] = isoDate.split("-").map(Number);
+  const start = `${y}-${String(m).padStart(2, "0")}-01`;
+  const end = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  return { start, end };
+}
+
+const monthFormatter = new Intl.DateTimeFormat("id-ID", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "2026-12-18" -> "Desember 2026" */
+export function formatBulan(isoDate: string): string {
+  const [y, m] = isoDate.split("-").map(Number);
+  return monthFormatter.format(new Date(Date.UTC(y, m - 1, 1)));
+}

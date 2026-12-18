@@ -2,38 +2,64 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 /** Grup daftar bergaya aplikasi HP: judul kecil + kotak berisi baris-baris. */
-export function ListSection({ title, children }: { title: string; children: React.ReactNode }) {
+export function ListSection({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  /** Elemen kecil di kanan judul, misalnya tautan "Lihat semua". */
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="mb-6">
-      <h2 className="mb-2 px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h2>
+      <div className="mb-2 flex items-baseline justify-between px-1">
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h2>
+        {action}
+      </div>
       <ul className="divide-y overflow-hidden rounded-xl border bg-background">{children}</ul>
     </section>
   );
 }
 
-export function ListLink({
-  href,
-  title,
-  subtitle,
-  trailing,
-}: {
-  href: string;
+type RowProps = {
+  /** Ikon di kiri baris. */
+  leading?: React.ReactNode;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   trailing?: React.ReactNode;
-}) {
+};
+
+function RowContent({ leading, title, subtitle, trailing }: RowProps) {
+  return (
+    <>
+      {leading}
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium">{title}</div>
+        {subtitle && <div className="truncate text-xs text-muted-foreground">{subtitle}</div>}
+      </div>
+      {trailing && <div className="shrink-0 text-sm tabular-nums">{trailing}</div>}
+    </>
+  );
+}
+
+export function ListLink({ href, ...row }: RowProps & { href: string }) {
   return (
     <li>
       <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-3 active:bg-muted">
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{title}</div>
-          {subtitle && <div className="truncate text-xs text-muted-foreground">{subtitle}</div>}
-        </div>
-        {trailing && <div className="shrink-0 text-sm tabular-nums">{trailing}</div>}
+        <RowContent {...row} />
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
+    </li>
+  );
+}
+
+/** Baris yang hanya ditampilkan, tanpa tautan. */
+export function ListItem(row: RowProps) {
+  return (
+    <li className="flex min-h-14 items-center gap-3 px-4 py-3">
+      <RowContent {...row} />
     </li>
   );
 }
