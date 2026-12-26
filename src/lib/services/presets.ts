@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, categories, presets, type Preset } from "@/db/schema";
+import { accounts, categories, presets, type Preset, type UserId } from "@/db/schema";
 import type { PresetInput } from "@/lib/validation/preset";
 import { isDuplicateKeyError, type ServiceResult } from "./result";
 
@@ -80,14 +80,14 @@ async function validate(input: PresetInput, current?: Preset): Promise<Failure |
   return null;
 }
 
-export async function createPreset(input: PresetInput): Promise<ServiceResult> {
+export async function createPreset(userId: UserId, input: PresetInput): Promise<ServiceResult> {
   const error = await validate(input);
   if (error) return error;
   try {
     const [{ last }] = await db.select({ last: max(presets.sortOrder) }).from(presets);
     const [{ id }] = await db
       .insert(presets)
-      .values({ ...input, sortOrder: (last ?? 0) + 1 })
+      .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
       .$returningId();
     return { ok: true, id };
   } catch (err) {

@@ -25,12 +25,12 @@ const LIST_PATH = "/pengaturan/akun";
 // halaman lain (dasbor, riwayat) juga menampilkan data terbaru.
 
 export async function createAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, FIELDS);
   const parsed = AccountInputSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await createAccount(parsed.data);
+  const result = await createAccount(user.id, parsed.data);
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");

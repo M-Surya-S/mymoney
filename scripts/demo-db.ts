@@ -9,6 +9,7 @@ import "../src/db/load-env";
 import { drizzle } from "drizzle-orm/mysql2";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import mysql from "mysql2/promise";
+import { getOwnerId } from "../src/db/owner";
 import { ADMIN_FEE_SLUG, accounts, categories, presets, transactions } from "../src/db/schema";
 import { addMonths, todayInWITA } from "../src/lib/date";
 
@@ -43,6 +44,7 @@ async function main() {
   try {
     const db = drizzle({ client: connection });
     await migrate(db, { migrationsFolder: "./drizzle" });
+    const userId = await getOwnerId(db);
 
     const openingDate = day(lastMonth, 1);
     const accountIds: Record<string, number> = {};
@@ -58,7 +60,7 @@ async function main() {
     for (const [i, a] of accountData.entries()) {
       const [{ id }] = await db
         .insert(accounts)
-        .values({ ...a, openingDate, sortOrder: i + 1 })
+        .values({ ...a, userId, openingDate, sortOrder: i + 1 })
         .$returningId();
       accountIds[a.name] = id;
     }
@@ -77,20 +79,21 @@ async function main() {
     for (const [i, c] of categoryData.entries()) {
       const [{ id }] = await db
         .insert(categories)
-        .values({ ...c, sortOrder: i + 1 })
+        .values({ ...c, userId, sortOrder: i + 1 })
         .$returningId();
       categoryIds[c.name] = id;
     }
 
     await db.insert(presets).values([
-      { name: "Makan siang", categoryId: categoryIds["Harian"], accountId: accountIds["Tunai"], sortOrder: 1 },
-      { name: "Bensin", categoryId: categoryIds["Motor & lain-lain"], accountId: accountIds["Tunai"], sortOrder: 2 },
-      { name: "Parkir", categoryId: categoryIds["Motor & lain-lain"], accountId: accountIds["Tunai"], amount: 2_000, sortOrder: 3 },
-      { name: "Kopi", categoryId: categoryIds["Harian"], accountId: accountIds["GoPay"], sortOrder: 4 },
+      { userId, name: "Makan siang", categoryId: categoryIds["Harian"], accountId: accountIds["Tunai"], sortOrder: 1 },
+      { userId, name: "Bensin", categoryId: categoryIds["Motor & lain-lain"], accountId: accountIds["Tunai"], sortOrder: 2 },
+      { userId, name: "Parkir", categoryId: categoryIds["Motor & lain-lain"], accountId: accountIds["Tunai"], amount: 2_000, sortOrder: 3 },
+      { userId, name: "Kopi", categoryId: categoryIds["Harian"], accountId: accountIds["GoPay"], sortOrder: 4 },
     ]);
 
     type Kind = "income" | "expense";
     const entry = (date: string, type: Kind, amount: number, account: string, category: string, note: string | null) => ({
+      userId,
       date,
       type,
       amount,
@@ -119,6 +122,7 @@ async function main() {
       const [{ id: transferId }] = await db
         .insert(transactions)
         .values({
+          userId,
           date: d(2),
           type: "transfer",
           amount: 1_000_000,
@@ -128,6 +132,7 @@ async function main() {
         })
         .$returningId();
       await db.insert(transactions).values({
+        userId,
         date: d(2),
         type: "expense",
         amount: 2_500,
@@ -137,6 +142,7 @@ async function main() {
         note: "Biaya admin transfer ke SeaBank",
       });
       await db.insert(transactions).values({
+        userId,
         date: d(5),
         type: "transfer",
         amount: 200_000,
@@ -148,6 +154,7 @@ async function main() {
 
     // Satu penyesuaian saldo di bulan lalu.
     await db.insert(transactions).values({
+      userId,
       date: day(lastMonth, 28),
       type: "adjustment",
       amount: -7_000,

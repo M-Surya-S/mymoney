@@ -49,9 +49,19 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
    - 8c. Ekspor transaksi ke CSV lewat Route Handler `/ekspor/transaksi` (`?semua=1` atau filter Riwayat); pemisah `;` + BOM untuk Excel Indonesia. (selesai)
    - 8d. README dengan screenshot (data fiktif dari `npm run db:demo`, diambil dengan `npm run screenshots`) dan cara menjalankan. (selesai)
 
+## Rencana tahap 9: multi-user dan mode demo
+
+Desain lengkap ada di `docs/MULTI-USER.md`.
+
+- 9a. Tabel `users` dan `user_id` di semua data, beserta migrasi data lama. (selesai)
+- 9b. Semua query disaring per user, dengan tes isolasi.
+- 9c. Login dengan username dan password dari database.
+- 9d. Mode demo: tombol "Coba demo", data contoh, dan pembersihan otomatis setelah 12 jam.
+- 9e. Dokumentasi dan pembaruan server, lalu dibuka untuk umum.
+
 ## Di luar lingkup versi 1
 
-Sistem amplop, target tabungan, mode driver Maxim, PWA/offline, koneksi bank, multi-user. Jangan dibangun sebelum diminta.
+Sistem amplop, target tabungan, mode driver Maxim, PWA/offline, koneksi bank. Jangan dibangun sebelum diminta.
 
 ## Perintah
 
@@ -73,4 +83,4 @@ Env dibaca dari `.env.local` (salin dari `.env.example`). Skema DB diubah lewat 
 
 Struktur: logika data di `src/lib/services/*` (tanpa urusan HTTP, dites langsung ke DB), validasi Zod di `src/lib/validation/*`, Server Action tipis di `src/app/actions/*` (auth, validasi, panggil service, `revalidatePath`, `redirect`). Dengan `cacheComponents`, komponen yang membaca DB atau cookie harus di dalam `<Suspense>`.
 
-Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie. Setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts`.
+Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie. Setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts`. Fungsi itu mengembalikan user yang login. Fungsi service yang menambah data menerima `user.id` sebagai parameter pertama. Hasil query data user tidak boleh disimpan dengan `"use cache"`, karena bisa tampil ke user lain.

@@ -15,6 +15,20 @@
       "when": 1797586991379,
       "tag": "0001_regular_dust",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798257577275,
+      "tag": "0002_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1798257700472,
+      "tag": "0003_user_id",
+      "breakpoints": true
     }
   ]
 }

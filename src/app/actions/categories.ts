@@ -21,12 +21,12 @@ import { CategoryCreateSchema, CategoryUpdateSchema } from "@/lib/validation/cat
 const LIST_PATH = "/pengaturan/pos";
 
 export async function createCategoryAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, ["name", "kind"]);
   const parsed = CategoryCreateSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await createCategory(parsed.data);
+  const result = await createCategory(user.id, parsed.data);
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");

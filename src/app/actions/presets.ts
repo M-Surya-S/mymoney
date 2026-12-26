@@ -17,12 +17,12 @@ const LIST_PATH = "/pengaturan/preset";
 const FIELDS = ["name", "categoryId", "accountId", "amount"] as const;
 
 export async function createPresetAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, FIELDS);
   const parsed = PresetSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await createPreset(parsed.data);
+  const result = await createPreset(user.id, parsed.data);
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");

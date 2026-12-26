@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, eq, isNull, max } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, presets, transactions } from "@/db/schema";
+import { categories, presets, transactions, type UserId } from "@/db/schema";
 import type { CategoryCreateInput, CategoryUpdateInput } from "@/lib/validation/category";
 import { isDuplicateKeyError, type ServiceResult } from "./result";
 
@@ -18,12 +18,15 @@ export async function getCategory(id: number) {
   return row ?? null;
 }
 
-export async function createCategory(input: CategoryCreateInput): Promise<ServiceResult> {
+export async function createCategory(
+  userId: UserId,
+  input: CategoryCreateInput,
+): Promise<ServiceResult> {
   try {
     const [{ last }] = await db.select({ last: max(categories.sortOrder) }).from(categories);
     const [{ id }] = await db
       .insert(categories)
-      .values({ ...input, sortOrder: (last ?? 0) + 1 })
+      .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
       .$returningId();
     return { ok: true, id };
   } catch (err) {

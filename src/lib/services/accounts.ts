@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, count, eq, max, or } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, presets, transactions } from "@/db/schema";
+import { accounts, presets, transactions, type UserId } from "@/db/schema";
 import type { AccountInput } from "@/lib/validation/account";
 import { isDuplicateKeyError, type ServiceResult } from "./result";
 
@@ -30,12 +30,12 @@ export async function getAccountUsage(id: number) {
   return { transactions: tx.n, presets: preset.n };
 }
 
-export async function createAccount(input: AccountInput): Promise<ServiceResult> {
+export async function createAccount(userId: UserId, input: AccountInput): Promise<ServiceResult> {
   try {
     const [{ last }] = await db.select({ last: max(accounts.sortOrder) }).from(accounts);
     const [{ id }] = await db
       .insert(accounts)
-      .values({ ...input, sortOrder: (last ?? 0) + 1 })
+      .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
       .$returningId();
     return { ok: true, id };
   } catch (err) {

@@ -8,6 +8,7 @@ import {
   transactions,
   type Account,
   type Transaction,
+  type UserId,
 } from "@/db/schema";
 import { formatTanggal } from "@/lib/date";
 import type { AdjustmentInput, IncomeExpenseInput, TransferInput } from "@/lib/validation/transaction";
@@ -83,6 +84,7 @@ async function validateIncomeExpense(
 }
 
 export async function createIncomeExpense(
+  userId: UserId,
   input: IncomeExpenseInput,
   { today }: Options,
 ): Promise<ServiceResult> {
@@ -92,6 +94,7 @@ export async function createIncomeExpense(
   const [{ id }] = await db
     .insert(transactions)
     .values({
+      userId,
       type: input.type,
       amount: input.amount,
       accountId: input.accountId,
@@ -196,7 +199,11 @@ const feeValues = (input: TransferInput, to: Account) => ({
  * di pos Biaya admin, tertaut ke transfer lewat parent_id. Keduanya disimpan
  * dalam satu database transaction: tersimpan bersama atau gagal bersama.
  */
-export async function createTransfer(input: TransferInput, { today }: Options): Promise<ServiceResult> {
+export async function createTransfer(
+  userId: UserId,
+  input: TransferInput,
+  { today }: Options,
+): Promise<ServiceResult> {
   const check = await validateTransfer(input, today);
   if (!check.ok) return check;
   const { from, to, adminFeeCategoryId } = check;
@@ -206,6 +213,7 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
     const [{ id: transferId }] = await tx
       .insert(transactions)
       .values({
+        userId,
         type: "transfer",
         amount: input.amount,
         accountId: from.id,
@@ -217,6 +225,7 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
 
     if (adminFeeCategoryId !== null) {
       await tx.insert(transactions).values({
+        userId,
         type: "expense",
         categoryId: adminFeeCategoryId,
         parentId: transferId,
@@ -235,6 +244,7 @@ export async function createTransfer(input: TransferInput, { today }: Options): 
  * (dikosongkan), mengikuti isian form.
  */
 export async function updateTransfer(
+  userId: UserId,
   id: number,
   input: TransferInput,
   { today }: Options,
@@ -269,6 +279,7 @@ export async function updateTransfer(
       await tx.update(transactions).set(feeValues(input, to)).where(eq(transactions.id, fee.id));
     } else {
       await tx.insert(transactions).values({
+        userId,
         type: "expense",
         categoryId: adminFeeCategoryId,
         parentId: id,
@@ -297,6 +308,7 @@ export async function deleteTransaction(id: number): Promise<ServiceResult> {
  * Akun yang diarsipkan tetap boleh disesuaikan (misalnya untuk menolkan saldo).
  */
 export async function createAdjustment(
+  userId: UserId,
   accountId: number,
   input: AdjustmentInput,
   { today }: Options,
@@ -316,7 +328,7 @@ export async function createAdjustment(
 
   const [{ id }] = await db
     .insert(transactions)
-    .values({ type: "adjustment", amount: delta, accountId, date: today, note: input.note })
+    .values({ userId, type: "adjustment", amount: delta, accountId, date: today, note: input.note })
     .$returningId();
   return { ok: true, id, delta };
 }

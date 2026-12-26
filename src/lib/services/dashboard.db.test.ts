@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { accounts, categories, transactions, type AccountType } from "@/db/schema";
+import { accounts, categories, transactions, type AccountType, type UserId } from "@/db/schema";
 import { calculateBalance } from "@/lib/balance";
 import { resetDb } from "@/test/db";
 import { getAccountBalances, getMonthSummary, getRecentTransactions, summarizeBalances } from "./dashboard";
 
 const TODAY = "2026-12-18";
 
+let userId: UserId;
 let bni: number;
 let mandiri: number;
 let spaylater: number;
@@ -18,18 +19,18 @@ let admin: number;
 async function insertAccount(name: string, type: AccountType, openingBalance: number, archived = false) {
   const [{ id }] = await db
     .insert(accounts)
-    .values({ name, type, openingBalance, openingDate: "2026-11-01", archivedAt: archived ? new Date() : null })
+    .values({ userId, name, type, openingBalance, openingDate: "2026-11-01", archivedAt: archived ? new Date() : null })
     .$returningId();
   return id;
 }
 
 async function insertCategory(name: string, kind: "income" | "expense") {
-  const [{ id }] = await db.insert(categories).values({ name, kind }).$returningId();
+  const [{ id }] = await db.insert(categories).values({ userId, name, kind }).$returningId();
   return id;
 }
 
 beforeEach(async () => {
-  await resetDb();
+  userId = await resetDb();
   bni = await insertAccount("BNI", "bank", 1_000_000);
   mandiri = await insertAccount("Mandiri", "bank", 200_000);
   spaylater = await insertAccount("SPayLater", "paylater", -300_000);
@@ -40,20 +41,20 @@ beforeEach(async () => {
 
   const [{ id: transferId }] = await db
     .insert(transactions)
-    .values({ type: "transfer", amount: 400_000, accountId: bni, toAccountId: mandiri, date: "2026-12-05" })
+    .values({ userId, type: "transfer", amount: 400_000, accountId: bni, toAccountId: mandiri, date: "2026-12-05" })
     .$returningId();
 
   await db.insert(transactions).values([
     // Bulan lalu: masuk saldo, tidak masuk ringkasan bulan ini.
-    { type: "income", amount: 500_000, accountId: bni, categoryId: gaji, date: "2026-11-25" },
-    { type: "expense", amount: 70_000, accountId: bni, categoryId: harian, date: "2026-11-30" },
+    { userId, type: "income", amount: 500_000, accountId: bni, categoryId: gaji, date: "2026-11-25" },
+    { userId, type: "expense", amount: 70_000, accountId: bni, categoryId: harian, date: "2026-11-30" },
     // Bulan ini.
-    { type: "income", amount: 1_500_000, accountId: bni, categoryId: gaji, date: "2026-12-01" },
-    { type: "expense", amount: 2_500, accountId: bni, categoryId: admin, parentId: transferId, date: "2026-12-05" },
-    { type: "expense", amount: 25_000, accountId: mandiri, categoryId: harian, date: "2026-12-10" },
-    { type: "expense", amount: 15_000, accountId: mandiri, categoryId: harian, date: "2026-12-18" },
-    { type: "expense", amount: 60_000, accountId: spaylater, categoryId: motor, date: "2026-12-12" },
-    { type: "adjustment", amount: -5_000, accountId: mandiri, date: "2026-12-15" },
+    { userId, type: "income", amount: 1_500_000, accountId: bni, categoryId: gaji, date: "2026-12-01" },
+    { userId, type: "expense", amount: 2_500, accountId: bni, categoryId: admin, parentId: transferId, date: "2026-12-05" },
+    { userId, type: "expense", amount: 25_000, accountId: mandiri, categoryId: harian, date: "2026-12-10" },
+    { userId, type: "expense", amount: 15_000, accountId: mandiri, categoryId: harian, date: "2026-12-18" },
+    { userId, type: "expense", amount: 60_000, accountId: spaylater, categoryId: motor, date: "2026-12-12" },
+    { userId, type: "adjustment", amount: -5_000, accountId: mandiri, date: "2026-12-15" },
   ]);
 });
 

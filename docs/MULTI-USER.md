@@ -1,6 +1,6 @@
 # Rencana tahap 9: multi-user dan mode demo
 
-Status: menunggu persetujuan pemilik (ditulis 26 Des 2026).
+Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a.
 
 ## Tujuan
 
@@ -51,16 +51,17 @@ Halaman login:
 │ ─────────── atau ─────────── │
 │ [        Coba demo         ] │
 │ Data fiktif, tanpa password. │
-│ Berlaku 24 jam.              │
+│ Berlaku 12 jam.              │
 └──────────────────────────────┘
 ```
 
 **Pengunjung:**
 
 - "Coba demo" langsung membuka Dasbor yang sudah berisi data contoh.
-- Label "Mode demo · data fiktif, berlaku 24 jam" tampil di atas setiap halaman.
+- Label "Mode demo · data fiktif, berlaku 12 jam" tampil di atas setiap halaman.
 - Semua fitur bisa dipakai, termasuk ubah, hapus, pengaturan, dan ekspor CSV.
-- Membuka web lagi dalam 24 jam dengan browser yang sama menampilkan data demo yang sama.
+- Membuka web lagi dalam 12 jam dengan browser yang sama menampilkan data demo yang sama.
+- Setelah 12 jam, data demonya dihapus dan pengunjung kembali ke halaman login.
 
 **Pemilik:**
 
@@ -69,7 +70,7 @@ Halaman login:
 
 ## Keputusan rancangan
 
-Baris bertanda "Usulan" belum diputuskan pemilik dan masih bisa diubah.
+Kolom "Dari" menunjukkan asal keputusan. Pemilik menyetujui semua usulan pada 26 Des 2026. Cara pembersihan ditambahkan sesudahnya, mengikuti permintaan pemilik supaya data demo dihapus otomatis.
 
 | Hal | Keputusan | Alasan | Dari |
 | --- | --- | --- | --- |
@@ -77,8 +78,9 @@ Baris bertanda "Usulan" belum diputuskan pemilik dan masih bisa diubah.
 | Halaman login | Username dan password, terbuka untuk umum | Pengunjung harus bisa sampai ke tombol demo | Pemilik |
 | Nama unik | Berlaku per user | Dua user boleh sama-sama punya "BNI". Nama kembar di user yang sama tetap ditolak | Usulan |
 | User demo | Satu user sementara untuk setiap pengunjung | Pengunjung tidak melihat catatan satu sama lain | Usulan |
-| Masa berlaku demo | 24 jam | Cukup untuk kembali di hari yang sama, dan data tidak menumpuk | Usulan |
-| Pembersihan demo | Saat pengunjung berikutnya menekan "Coba demo" | Tidak perlu cron. Data yang kedaluwarsa sudah tidak bisa dibuka sejak jam ke-24 | Usulan |
+| Masa berlaku demo | 12 jam | Data demo lebih cepat terhapus, dan pengunjung masih bisa kembali di hari yang sama | Pemilik |
+| Penghapusan data demo | Otomatis begitu waktunya habis | Menghemat storage server | Pemilik |
+| Cara pembersihan | Server aplikasi memeriksa setiap 10 menit dan saat dinyalakan | Tidak bergantung pada pengunjung berikutnya, dan tidak perlu cron di server | Usulan |
 | Password pemilik | Hash pindah dari env ke tabel `users`, diisi lewat `npm run auth:setup`, minimal 12 karakter | Username dan password berada di satu tempat. Minimal dinaikkan dari 8 karena login terbuka untuk umum | Usulan |
 | Batas login | 5 kali gagal per 15 menit untuk setiap user, dicatat sebelum password diperiksa | Kegagalan orang lain di username lain tidak mengunci pemilik, dan percobaan serentak tidak lolos | Usulan |
 | Batas demo | 100 demo baru per jam. Setiap demo maksimal 500 transaksi, 50 akun, 50 pos, dan 50 preset | Lewat demo, siapa pun bisa menulis ke database. Batas ini mencegah disk server penuh | Usulan |
@@ -122,7 +124,7 @@ Hasil query user tidak boleh disimpan dengan `"use cache"`. Sekarang belum ada y
 
 ## Sesi dan login
 
-- Cookie sesi menyimpan id user: `v2.<userId>.<kedaluwarsa>.<tanda tangan>`. Sesi pemilik tetap 30 hari, sesi demo 24 jam.
+- Cookie sesi menyimpan id user: `v2.<userId>.<kedaluwarsa>.<tanda tangan>`. Sesi pemilik tetap 30 hari, sesi demo 12 jam.
 - `requireAuth()` mencari user di database dan mengembalikan id serta status demonya. Halaman dan Server Action meneruskan id itu ke service.
 - Kalau cookie sah tetapi user-nya sudah tidak ada, misalnya setelah database dipulihkan, pengunjung diarahkan ke `/login?sesi=habis` dan `proxy.ts` menghapus cookie-nya. Tanpa ini, `/` dan `/login` saling mengalihkan tanpa henti.
 - Username berisi 3–30 huruf, angka, titik, garis bawah, atau strip, dan tidak boleh diawali `demo-`. `SESSION_SECRET` tetap di env.
@@ -134,15 +136,22 @@ Hasil query user tidak boleh disimpan dengan `"use cache"`. Sekarang belum ada y
 ## Alur "Coba demo"
 
 1. Periksa batas 100 demo per jam. Kalau penuh, tampilkan "Demo sedang ramai. Coba lagi dalam N menit."
-2. Hapus user demo yang kedaluwarsa beserta datanya. Syarat "user demo dan sudah kedaluwarsa" ada di dalam query, dan fungsinya tidak menerima id user, jadi tidak bisa diarahkan ke pemilik. Kalau langkah ini gagal, demo tetap dibuat.
-3. Buat user `demo-<acak>` dan data contohnya dalam satu database transaction.
-4. Mulai sesi 24 jam, lalu buka Dasbor.
+2. Buat user `demo-<acak>` dan data contohnya dalam satu database transaction.
+3. Mulai sesi 12 jam, lalu buka Dasbor.
 
 Catatan:
 
-- Waktu kedaluwarsa dibandingkan dengan jam aplikasi, bukan `NOW()` milik MySQL. Di database development, `NOW()` meleset 8 jam sehingga demo yang masih aktif ikut dianggap kedaluwarsa.
 - Data contoh dipindahkan dari `scripts/demo-db.ts` ke modul yang dipakai bersama oleh tombol demo dan `npm run db:demo`. Tanggalnya mengikuti bulan berjalan, dan sisa paylater-nya diganti.
 - Kalau batas isi demo tercapai, form menampilkan "Batas data demo tercapai. Hapus sebagian untuk menambah lagi."
+
+## Pembersihan demo
+
+- Server aplikasi memeriksa demo yang kedaluwarsa setiap 10 menit, dan sekali saat dinyalakan, lewat `src/instrumentation.ts`. Data demo terhapus paling lambat 10 menit setelah jam ke-12, walaupun tidak ada pengunjung baru.
+- User demo dihapus beserta akun, pos, transaksi, dan preset-nya dalam satu database transaction.
+- Syarat "user demo dan sudah kedaluwarsa" ada di dalam query, dan fungsinya tidak menerima id user, jadi tidak bisa diarahkan ke pemilik.
+- Waktu kedaluwarsa dibandingkan dengan jam aplikasi, bukan `NOW()` milik MySQL. Di database development, `NOW()` meleset 8 jam sehingga demo yang masih aktif ikut dianggap kedaluwarsa.
+- Kalau pembersihan gagal, misalnya karena MySQL sedang restart, aplikasi tetap berjalan dan mencoba lagi 10 menit kemudian.
+- MySQL memakai ulang ruang bekas data yang dihapus. Dalam pengujian, 1.200 demo sekaligus dengan data contoh (100 per jam selama 12 jam) memakai sekitar 44 MB. Ukurannya tidak bertambah setelah demo dihapus lalu diisi lagi.
 
 ## Sub-tahap
 
@@ -160,6 +169,7 @@ Catatan:
 ### 9b. Saring semua query per user
 
 - Semua fungsi service, halaman, Server Action, dan ekspor CSV memakai `userId`.
+- `db:seed` hanya mencari akun dan pos milik pemilik saat mengisi preset.
 - Tes isolasi untuk 34 fungsi.
 
 **Konsep yang dipelajari:** otorisasi di lapisan data, dan `cache()` dari React supaya user hanya dicari sekali per request.
@@ -177,22 +187,23 @@ Catatan:
 
 ### 9d. Mode demo
 
-- Tombol "Coba demo", pembuatan user dan data contoh, label demo, batas demo, dan pembersihan.
+- Tombol "Coba demo", pembuatan user dan data contoh, label demo, batas demo, dan pembersihan otomatis.
 
-**Konsep yang dipelajari:** dua form dengan Server Action berbeda di satu halaman, dan `<Suspense>` di layout.
+**Konsep yang dipelajari:** dua form dengan Server Action berbeda di satu halaman, `<Suspense>` di layout, dan `instrumentation.ts` untuk pekerjaan berkala.
 
 **Selesai kalau:**
 
 - Dua browser yang membuka demo masing-masing melihat datanya sendiri.
 - Alamat transaksi pemilik yang dibuka dari demo menampilkan halaman tidak ditemukan.
-- Demo yang kedaluwarsa terhapus, sementara data pemilik dan demo yang masih aktif tetap utuh.
+- Demo yang kedaluwarsa terhapus sendiri tanpa ada pengunjung baru, sementara data pemilik dan demo yang masih aktif tetap utuh.
 - Setelah Keluar lalu "Coba demo" di tab yang sama, tidak ada data atau isian pemilik yang tersisa.
 
 ### 9e. Buka untuk umum
 
 - README: fitur, keputusan desain, cara menjalankan, dan tautan demo. Screenshot diambil ulang karena angka paylater berubah.
-- `docs/PRD.md` (beserta dokumen utamanya di Claude Docs) dan `CLAUDE.md`: keputusan "satu password", "multi-user di luar lingkup", dan "tidak dibuka langsung ke internet" diperbarui.
+- `docs/PRD.md` (beserta dokumen utamanya di Claude Docs) dan `CLAUDE.md`: keputusan "satu password", "multi-user di luar lingkup", dan "tidak dibuka langsung ke internet" diperbarui. Bagian "Model data" di PRD juga disesuaikan.
 - Pembaruan server, dengan urutan: backup, uji migrasi di salinan database server, pasang versi baru, login sebagai pemilik dan cocokkan saldo, lalu terakhir buka akses untuk umum. Perintahnya diberikan lewat percakapan, bukan di repo, karena panduan deploy memang tidak disimpan di sini.
+- Kalau migrasi di server gagal di tengah jalan, database dihapus dan dibuat ulang dulu, baru backup dimuat. Memuat backup di atas database yang setengah jadi menyisakan tabel `users`, sehingga migrasi berikutnya gagal.
 
 **Selesai kalau:** saldo pemilik di server sama seperti sebelum pembaruan, dan demo bisa dibuka dari jaringan lain tanpa login.
 
@@ -202,7 +213,7 @@ Catatan:
 
 ## Pemeriksaan di setiap sub-tahap
 
-1. `npm run lint`, `npm test`, dan `npm run build` lulus.
+1. `npm run lint`, `npx tsc --noEmit`, `npm test`, dan `npm run build` lulus. `tsc` perlu dijalankan sendiri karena build Next.js mengabaikan error tipe di file tes.
 2. Alur yang berubah dicoba langsung di browser dengan ukuran layar HP.
 3. Pemilik mereview sebelum lanjut ke sub-tahap berikutnya.
 

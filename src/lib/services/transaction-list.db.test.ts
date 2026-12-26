@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { accounts, categories, transactions } from "@/db/schema";
+import { accounts, categories, transactions, type UserId } from "@/db/schema";
 import type { HistoryFilters } from "@/lib/validation/history";
 import { resetDb } from "@/test/db";
 import { getTransactionDetail, listTransactions } from "./transaction-list";
 
+let userId: UserId;
 let bni: number;
 let mandiri: number;
 let harian: number;
@@ -14,30 +15,30 @@ const noFilter: HistoryFilters = { month: "2026-12", accountId: null, categoryId
 const notes = (rows: { note: string | null }[]) => rows.map((r) => r.note);
 
 beforeEach(async () => {
-  await resetDb();
+  userId = await resetDb();
   const ids = await db
     .insert(accounts)
     .values([
-      { name: "BNI", type: "bank", openingDate: "2026-11-01" },
-      { name: "Mandiri", type: "bank", openingDate: "2026-11-01" },
+      { userId, name: "BNI", type: "bank", openingDate: "2026-11-01" },
+      { userId, name: "Mandiri", type: "bank", openingDate: "2026-11-01" },
     ])
     .$returningId();
   [bni, mandiri] = ids.map((r) => r.id);
   const cats = await db
     .insert(categories)
     .values([
-      { name: "Harian", kind: "expense" },
-      { name: "Gaji", kind: "income" },
+      { userId, name: "Harian", kind: "expense" },
+      { userId, name: "Gaji", kind: "income" },
     ])
     .$returningId();
   [harian, gaji] = cats.map((r) => r.id);
 
   await db.insert(transactions).values([
-    { type: "expense", amount: 10_000, accountId: bni, categoryId: harian, date: "2026-11-30", note: "nov" },
-    { type: "income", amount: 500_000, accountId: bni, categoryId: gaji, date: "2026-12-01", note: "gaji" },
-    { type: "expense", amount: 25_000, accountId: mandiri, categoryId: harian, date: "2026-12-10", note: "makan" },
-    { type: "transfer", amount: 100_000, accountId: bni, toAccountId: mandiri, date: "2026-12-12", note: "tf" },
-    { type: "expense", amount: 5_000, accountId: bni, categoryId: harian, date: "2026-12-12", note: "parkir" },
+    { userId, type: "expense", amount: 10_000, accountId: bni, categoryId: harian, date: "2026-11-30", note: "nov" },
+    { userId, type: "income", amount: 500_000, accountId: bni, categoryId: gaji, date: "2026-12-01", note: "gaji" },
+    { userId, type: "expense", amount: 25_000, accountId: mandiri, categoryId: harian, date: "2026-12-10", note: "makan" },
+    { userId, type: "transfer", amount: 100_000, accountId: bni, toAccountId: mandiri, date: "2026-12-12", note: "tf" },
+    { userId, type: "expense", amount: 5_000, accountId: bni, categoryId: harian, date: "2026-12-12", note: "parkir" },
   ]);
 });
 
@@ -72,11 +73,12 @@ describe("getTransactionDetail", () => {
   it("transfer membawa biaya admin tertautnya; biaya admin membawa id transfernya", async () => {
     const [{ id: transferId }] = await db
       .insert(transactions)
-      .values({ type: "transfer", amount: 50_000, accountId: bni, toAccountId: mandiri, date: "2026-12-15" })
+      .values({ userId, type: "transfer", amount: 50_000, accountId: bni, toAccountId: mandiri, date: "2026-12-15" })
       .$returningId();
     const [{ id: feeId }] = await db
       .insert(transactions)
       .values({
+        userId,
         type: "expense",
         amount: 2_500,
         accountId: bni,

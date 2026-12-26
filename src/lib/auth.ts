@@ -2,6 +2,9 @@ import "server-only";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { db } from "@/db";
+import { getOwnerId } from "@/db/owner";
+import type { UserId } from "@/db/schema";
 import {
   SESSION_COOKIE,
   createSessionToken,
@@ -22,8 +25,14 @@ export async function isAuthenticated(): Promise<boolean> {
   return verifySessionToken(token, getSessionSecret());
 }
 
-export async function requireAuth(): Promise<void> {
+export type CurrentUser = { id: UserId; isDemo: boolean };
+
+/** Pastikan sudah login, lalu kembalikan user-nya. Belum login: pindah ke /login. */
+export async function requireAuth(): Promise<CurrentUser> {
   if (!(await isAuthenticated())) redirect("/login");
+  // Cookie sesi belum menyimpan siapa yang login (baru di tahap 9c). Selama
+  // login masih satu password, yang login pasti pemilik.
+  return { id: await getOwnerId(db), isDemo: false };
 }
 
 export async function startSession(): Promise<void> {

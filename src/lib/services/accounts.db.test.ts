@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { categories, presets, transactions } from "@/db/schema";
+import { categories, presets, transactions, type UserId } from "@/db/schema";
 import { resetDb } from "@/test/db";
 import {
   createAccount,
@@ -15,13 +15,17 @@ import {
 const bni = { name: "BNI", type: "bank", openingBalance: 100_000, openingDate: "2026-12-01" } as const;
 const mandiri = { ...bni, name: "Mandiri", openingBalance: 0 };
 
-async function mustCreate(input: Parameters<typeof createAccount>[0]) {
-  const result = await createAccount(input);
+async function mustCreate(input: Parameters<typeof createAccount>[1]) {
+  const result = await createAccount(userId, input);
   if (!result.ok) throw new Error(result.error);
   return result.id;
 }
 
-beforeEach(resetDb);
+let userId: UserId;
+
+beforeEach(async () => {
+  userId = await resetDb();
+});
 
 describe("createAccount", () => {
   it("menyimpan akun baru di urutan paling akhir", async () => {
@@ -34,7 +38,7 @@ describe("createAccount", () => {
 
   it("menolak nama yang sudah dipakai", async () => {
     await mustCreate(bni);
-    expect(await createAccount(bni)).toEqual({
+    expect(await createAccount(userId, bni)).toEqual({
       ok: false,
       field: "name",
       error: "Nama akun sudah dipakai.",
@@ -79,6 +83,7 @@ describe("deleteAccount", () => {
     const from = await mustCreate(bni);
     const to = await mustCreate(mandiri);
     await db.insert(transactions).values({
+      userId,
       date: "2026-12-18",
       type: "transfer",
       amount: 50_000,
@@ -96,9 +101,9 @@ describe("deleteAccount", () => {
     const id = await mustCreate(bni);
     const [{ id: categoryId }] = await db
       .insert(categories)
-      .values({ name: "Harian", kind: "expense" })
+      .values({ userId, name: "Harian", kind: "expense" })
       .$returningId();
-    await db.insert(presets).values({ name: "Tahu", categoryId, accountId: id });
+    await db.insert(presets).values({ userId, name: "Tahu", categoryId, accountId: id });
 
     expect((await deleteAccount(id)).ok).toBe(false);
   });

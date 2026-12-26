@@ -5,6 +5,7 @@ import "./load-env";
 import { sql } from "drizzle-orm";
 import { todayInWITA } from "../lib/date";
 import { db, pool } from "./index";
+import { getOwnerId } from "./owner";
 import {
   ADMIN_FEE_SLUG,
   accounts,
@@ -48,15 +49,17 @@ const PRESETS = [
 
 async function main() {
   await db.transaction(async (tx) => {
+    const userId = await getOwnerId(tx);
+
     // ON DUPLICATE KEY UPDATE id = id → baris yang sudah ada dibiarkan.
     await tx
       .insert(accounts)
-      .values(ACCOUNTS.map((a, i) => ({ ...a, openingDate: today, sortOrder: i + 1 })))
+      .values(ACCOUNTS.map((a, i) => ({ ...a, userId, openingDate: today, sortOrder: i + 1 })))
       .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 
     await tx
       .insert(categories)
-      .values(CATEGORIES.map((c, i) => ({ ...c, sortOrder: i + 1 })))
+      .values(CATEGORIES.map((c, i) => ({ ...c, userId, sortOrder: i + 1 })))
       .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 
     const accountRows = await tx.select({ id: accounts.id, name: accounts.name }).from(accounts);
@@ -79,6 +82,7 @@ async function main() {
       .insert(presets)
       .values(
         PRESETS.map((p, i) => ({
+          userId,
           name: p.name,
           categoryId: expenseCategoryId(p.category),
           accountId: accountId(p.account),
