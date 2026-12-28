@@ -35,8 +35,8 @@ export default function PresetPage() {
 }
 
 async function PresetList() {
-  await requireAuth();
-  const rows = await listPresets();
+  const user = await requireAuth();
+  const rows = await listPresets(user.id);
 
   if (rows.length === 0) {
     return <p className="text-sm text-muted-foreground">Belum ada tombol cepat.</p>;

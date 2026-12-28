@@ -27,11 +27,11 @@ export default function UbahPosPage({ params }: PageProps<"/pengaturan/pos/[id]"
 }
 
 async function EditCategory({ params }: { params: Promise<{ id: string }> }) {
-  await requireAuth();
+  const user = await requireAuth();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
 
-  const [category, usage] = await Promise.all([getCategory(id), getCategoryUsage(id)]);
+  const [category, usage] = await Promise.all([getCategory(user.id, id), getCategoryUsage(user.id, id)]);
   if (!category) notFound();
   const archived = category.archivedAt !== null;
   const canDelete = usage.transactions === 0 && usage.presets === 0;

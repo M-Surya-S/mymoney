@@ -22,11 +22,11 @@ export default function CatatPage() {
 }
 
 async function CatatForm() {
-  await requireAuth();
+  const user = await requireAuth();
   const [accounts, categories, presets] = await Promise.all([
-    listAccounts(),
-    listCategories(),
-    listQuickPresets(),
+    listAccounts(user.id),
+    listCategories(user.id),
+    listQuickPresets(user.id),
   ]);
 
   // Hanya data yang dibutuhkan form yang dikirim ke Client Component,

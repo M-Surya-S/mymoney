@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   ADMIN_FEE_SLUG,
@@ -15,7 +15,9 @@ import type { AdjustmentInput, IncomeExpenseInput, TransferInput } from "@/lib/v
 import { getAccountBalance } from "./dashboard";
 import type { ServiceResult } from "./result";
 
-// Pemanggil (Server Action) wajib cek login dulu dengan requireAuth().
+// Pemanggil (Server Action) wajib cek login dulu dengan requireAuth(), lalu
+// meneruskan id user-nya. Transaksi, akun, dan pos milik user lain dianggap
+// tidak ada.
 
 type Options = {
   /** Tanggal hari ini (WITA), dikirim dari luar supaya mudah dites. */
@@ -54,21 +56,32 @@ function checkDate(date: string, today: string, account: Account, withName = fal
 const usable = (item: { id: number; archivedAt: Date | null }, keepIds: (number | null | undefined)[]) =>
   !item.archivedAt || keepIds.includes(item.id);
 
-async function getTransaction(id: number): Promise<Transaction | null> {
-  const [row] = await db.select().from(transactions).where(eq(transactions.id, id));
+/** Baris dengan id itu, hanya kalau milik user ini. */
+const owned = (userId: UserId, id: number) =>
+  and(eq(transactions.userId, userId), eq(transactions.id, id));
+
+async function getTransaction(userId: UserId, id: number): Promise<Transaction | null> {
+  const [row] = await db.select().from(transactions).where(owned(userId, id));
   return row ?? null;
 }
 
 // ---------- Pemasukan / pengeluaran ----------
 
 async function validateIncomeExpense(
+  userId: UserId,
   input: IncomeExpenseInput,
   today: string,
   current?: Transaction,
 ): Promise<Failure | null> {
   const [[account], [category]] = await Promise.all([
-    db.select().from(accounts).where(eq(accounts.id, input.accountId)),
-    db.select().from(categories).where(eq(categories.id, input.categoryId)),
+    db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.userId, userId), eq(accounts.id, input.accountId))),
+    db
+      .select()
+      .from(categories)
+      .where(and(eq(categories.userId, userId), eq(categories.id, input.categoryId))),
   ]);
 
   if (!account || !usable(account, [current?.accountId])) {
@@ -88,7 +101,7 @@ export async function createIncomeExpense(
   input: IncomeExpenseInput,
   { today }: Options,
 ): Promise<ServiceResult> {
-  const error = await validateIncomeExpense(input, today);
+  const error = await validateIncomeExpense(userId, input, today);
   if (error) return error;
 
   const [{ id }] = await db
@@ -111,11 +124,12 @@ export async function createIncomeExpense(
  * transfer juga tidak diedit sendiri, tapi lewat transfernya.
  */
 export async function updateIncomeExpense(
+  userId: UserId,
   id: number,
   input: IncomeExpenseInput,
   { today }: Options,
 ): Promise<ServiceResult> {
-  const current = await getTransaction(id);
+  const current = await getTransaction(userId, id);
   if (!current || (current.type !== "income" && current.type !== "expense")) return NOT_FOUND;
   if (current.parentId !== null) {
     return { ok: false, error: "Biaya admin diubah lewat transfernya." };
@@ -124,7 +138,7 @@ export async function updateIncomeExpense(
     return { ok: false, error: "Jenis transaksi tidak bisa diganti. Hapus lalu catat ulang." };
   }
 
-  const error = await validateIncomeExpense(input, today, current);
+  const error = await validateIncomeExpense(userId, input, today, current);
   if (error) return error;
 
   await db
@@ -136,7 +150,7 @@ export async function updateIncomeExpense(
       date: input.date,
       note: input.note,
     })
-    .where(eq(transactions.id, id));
+    .where(owned(userId, id));
   return { ok: true, id };
 }
 
@@ -145,6 +159,7 @@ export async function updateIncomeExpense(
 type TransferCheck = { ok: true; from: Account; to: Account; adminFeeCategoryId: number | null } | Failure;
 
 async function validateTransfer(
+  userId: UserId,
   input: TransferInput,
   today: string,
   current?: Transaction,
@@ -156,7 +171,12 @@ async function validateTransfer(
   const rows = await db
     .select()
     .from(accounts)
-    .where(inArray(accounts.id, [input.fromAccountId, input.toAccountId]));
+    .where(
+      and(
+        eq(accounts.userId, userId),
+        inArray(accounts.id, [input.fromAccountId, input.toAccountId]),
+      ),
+    );
   const from = rows.find((a) => a.id === input.fromAccountId);
   const to = rows.find((a) => a.id === input.toAccountId);
   // Saat edit, akun lama (asal atau tujuan) yang diarsipkan tetap boleh.
@@ -176,7 +196,7 @@ async function validateTransfer(
     const [category] = await db
       .select({ id: categories.id })
       .from(categories)
-      .where(eq(categories.slug, ADMIN_FEE_SLUG));
+      .where(and(eq(categories.userId, userId), eq(categories.slug, ADMIN_FEE_SLUG)));
     if (!category) {
       return { ok: false, field: "fee", error: "Pos Biaya admin tidak ditemukan. Jalankan seed ulang." };
     }
@@ -204,7 +224,7 @@ export async function createTransfer(
   input: TransferInput,
   { today }: Options,
 ): Promise<ServiceResult> {
-  const check = await validateTransfer(input, today);
+  const check = await validateTransfer(userId, input, today);
   if (!check.ok) return check;
   const { from, to, adminFeeCategoryId } = check;
 
@@ -249,10 +269,10 @@ export async function updateTransfer(
   input: TransferInput,
   { today }: Options,
 ): Promise<ServiceResult> {
-  const current = await getTransaction(id);
+  const current = await getTransaction(userId, id);
   if (!current || current.type !== "transfer") return NOT_FOUND;
 
-  const check = await validateTransfer(input, today, current);
+  const check = await validateTransfer(userId, input, today, current);
   if (!check.ok) return check;
   const { to, adminFeeCategoryId } = check;
 
@@ -266,17 +286,17 @@ export async function updateTransfer(
         date: input.date,
         note: input.note,
       })
-      .where(eq(transactions.id, id));
+      .where(owned(userId, id));
 
     const [fee] = await tx
       .select({ id: transactions.id })
       .from(transactions)
-      .where(eq(transactions.parentId, id));
+      .where(and(eq(transactions.userId, userId), eq(transactions.parentId, id)));
 
     if (adminFeeCategoryId === null) {
-      if (fee) await tx.delete(transactions).where(eq(transactions.id, fee.id));
+      if (fee) await tx.delete(transactions).where(owned(userId, fee.id));
     } else if (fee) {
-      await tx.update(transactions).set(feeValues(input, to)).where(eq(transactions.id, fee.id));
+      await tx.update(transactions).set(feeValues(input, to)).where(owned(userId, fee.id));
     } else {
       await tx.insert(transactions).values({
         userId,
@@ -295,8 +315,8 @@ export async function updateTransfer(
  * Hapus satu transaksi. Biaya admin yang tertaut ke transfer ikut terhapus
  * oleh database (FK parent_id ON DELETE CASCADE), jadi tidak perlu query kedua.
  */
-export async function deleteTransaction(id: number): Promise<ServiceResult> {
-  const [result] = await db.delete(transactions).where(eq(transactions.id, id));
+export async function deleteTransaction(userId: UserId, id: number): Promise<ServiceResult> {
+  const [result] = await db.delete(transactions).where(owned(userId, id));
   if (result.affectedRows === 0) return NOT_FOUND;
   return { ok: true, id };
 }
@@ -313,8 +333,11 @@ export async function createAdjustment(
   input: AdjustmentInput,
   { today }: Options,
 ): Promise<{ ok: true; id: number; delta: number } | Failure> {
-  const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
-  const current = await getAccountBalance(accountId);
+  const [account] = await db
+    .select()
+    .from(accounts)
+    .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)));
+  const current = await getAccountBalance(userId, accountId);
   if (!account || current === null) return { ok: false, error: "Akun tidak ditemukan." };
 
   // Paylater diisi sebagai sisa utang (positif), saldonya negatif.

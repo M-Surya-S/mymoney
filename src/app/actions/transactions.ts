@@ -77,8 +77,8 @@ export async function createTransferAction(
  * id dan bulan diikat lewat .bind() di halaman, jadi diperiksa lagi di sini.
  */
 export async function deleteTransactionAction(id: number, month: string): Promise<FormState> {
-  await requireAuth();
-  const result = await deleteTransaction(assertId(id));
+  const user = await requireAuth();
+  const result = await deleteTransaction(user.id, assertId(id));
   if (!result.ok) return serviceErrorState(result);
 
   revalidatePath("/", "layout");
@@ -91,13 +91,15 @@ export async function updateIncomeExpenseAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const txId = assertId(id);
   const values = readForm(formData, FIELDS);
   const parsed = IncomeExpenseSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await updateIncomeExpense(txId, parsed.data, { today: todayInWITA() });
+  const result = await updateIncomeExpense(user.id, txId, parsed.data, {
+    today: todayInWITA(),
+  });
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");

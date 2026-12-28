@@ -1,6 +1,6 @@
 # Rencana tahap 9: multi-user dan mode demo
 
-Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a.
+Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a, 9b.
 
 ## Tujuan
 
@@ -15,7 +15,7 @@ Pengunjung web portofolio bisa mencoba MyMoney langsung dengan data fiktif, di w
 - Data lama hilang atau saldo berubah karena migrasi.
 - Mencatat transaksi harian menjadi lebih lambat atau lebih repot.
 
-## Kondisi sekarang
+## Kondisi sebelum tahap 9
 
 - Data tidak punya pemilik. Siapa pun yang login melihat semuanya, dan halaman detail mencari transaksi hanya dari id di URL.
 - Login hanya berisi password. Hash-nya ada di env, dan cookie sesi tidak menyebut siapa yang login.

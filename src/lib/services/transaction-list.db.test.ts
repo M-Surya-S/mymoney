@@ -44,27 +44,27 @@ beforeEach(async () => {
 
 describe("listTransactions", () => {
   it("hanya bulan yang dipilih, terbaru di atas (tanggal lalu id)", async () => {
-    expect(notes(await listTransactions(noFilter))).toEqual(["parkir", "tf", "makan", "gaji"]);
-    expect(notes(await listTransactions({ ...noFilter, month: "2026-11" }))).toEqual(["nov"]);
+    expect(notes(await listTransactions(userId, noFilter))).toEqual(["parkir", "tf", "makan", "gaji"]);
+    expect(notes(await listTransactions(userId, { ...noFilter, month: "2026-11" }))).toEqual(["nov"]);
   });
 
   it("filter akun mencakup transfer masuk ke akun itu", async () => {
-    expect(notes(await listTransactions({ ...noFilter, accountId: mandiri }))).toEqual(["tf", "makan"]);
+    expect(notes(await listTransactions(userId, { ...noFilter, accountId: mandiri }))).toEqual(["tf", "makan"]);
   });
 
   it("filter pos dan jenis", async () => {
-    expect(notes(await listTransactions({ ...noFilter, categoryId: harian }))).toEqual(["parkir", "makan"]);
-    expect(notes(await listTransactions({ ...noFilter, type: "transfer" }))).toEqual(["tf"]);
+    expect(notes(await listTransactions(userId, { ...noFilter, categoryId: harian }))).toEqual(["parkir", "makan"]);
+    expect(notes(await listTransactions(userId, { ...noFilter, type: "transfer" }))).toEqual(["tf"]);
   });
 
   it("filter digabung (DAN)", async () => {
     expect(
-      notes(await listTransactions({ ...noFilter, accountId: bni, categoryId: harian, type: "expense" })),
+      notes(await listTransactions(userId, { ...noFilter, accountId: bni, categoryId: harian, type: "expense" })),
     ).toEqual(["parkir"]);
   });
 
   it("baris membawa nama akun tujuan dan pos", async () => {
-    const [, tf] = await listTransactions(noFilter);
+    const [, tf] = await listTransactions(userId, noFilter);
     expect(tf).toMatchObject({ accountName: "BNI", toAccountName: "Mandiri", categoryName: null });
   });
 });
@@ -88,16 +88,16 @@ describe("getTransactionDetail", () => {
       })
       .$returningId();
 
-    const transfer = await getTransactionDetail(transferId);
+    const transfer = await getTransactionDetail(userId, transferId);
     expect(transfer?.tx).toMatchObject({ id: transferId, toAccountName: "Mandiri" });
     expect(transfer?.fee).toMatchObject({ id: feeId, amount: 2_500 });
 
-    const fee = await getTransactionDetail(feeId);
+    const fee = await getTransactionDetail(userId, feeId);
     expect(fee?.tx).toMatchObject({ id: feeId, parentId: transferId });
     expect(fee?.fee).toBeNull();
   });
 
   it("null kalau tidak ada", async () => {
-    expect(await getTransactionDetail(99_999)).toBeNull();
+    expect(await getTransactionDetail(userId, 99_999)).toBeNull();
   });
 });

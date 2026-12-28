@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { accounts, categories, transactions, type AccountType, type UserId } from "@/db/schema";
 import { calculateBalance } from "@/lib/balance";
-import { resetDb } from "@/test/db";
+import { createTestUser, resetDb } from "@/test/db";
 import { getAccountBalances, getMonthSummary, getRecentTransactions, summarizeBalances } from "./dashboard";
 
 const TODAY = "2026-12-18";
@@ -58,10 +58,17 @@ beforeEach(async () => {
   ]);
 });
 
+it("user tanpa data mendapat ringkasan kosong, walaupun user lain punya data", async () => {
+  const empty = await createTestUser("kosong");
+  expect(await getAccountBalances(empty)).toEqual([]);
+  expect(await getMonthSummary(empty, TODAY)).toEqual({ income: 0, expense: 0, byCategory: [] });
+  expect(await getRecentTransactions(empty, 5)).toEqual([]);
+});
+
 describe("getAccountBalances", () => {
   it("sama dengan rumus calculateBalance untuk setiap akun", async () => {
     const all = await db.select().from(transactions);
-    const balances = await getAccountBalances();
+    const balances = await getAccountBalances(userId);
     const byId = new Map(balances.map((b) => [b.id, b.balance]));
 
     expect(byId.get(bni)).toBe(calculateBalance(bni, 1_000_000, all));
@@ -77,7 +84,7 @@ describe("getAccountBalances", () => {
   it("akun diarsipkan hanya ikut kalau saldonya bukan 0", async () => {
     const zero = await insertAccount("Lama", "ewallet", 0, true);
     const leftover = await insertAccount("Sisa", "ewallet", 12_000, true);
-    const ids = (await getAccountBalances()).map((b) => b.id);
+    const ids = (await getAccountBalances(userId)).map((b) => b.id);
     expect(ids).not.toContain(zero);
     expect(ids).toContain(leftover);
   });
@@ -95,7 +102,7 @@ describe("summarizeBalances", () => {
 
 describe("getMonthSummary", () => {
   it("hanya pemasukan dan pengeluaran bulan ini; transfer dan penyesuaian tidak dihitung", async () => {
-    const summary = await getMonthSummary(TODAY);
+    const summary = await getMonthSummary(userId, TODAY);
     expect(summary.income).toBe(1_500_000);
     expect(summary.expense).toBe(2_500 + 25_000 + 15_000 + 60_000);
     // Diurutkan dari pengeluaran terbesar.
@@ -109,7 +116,7 @@ describe("getMonthSummary", () => {
 
 describe("getRecentTransactions", () => {
   it("5 transaksi terbaru beserta nama akun dan pos", async () => {
-    const recent = await getRecentTransactions(5);
+    const recent = await getRecentTransactions(userId, 5);
     expect(recent.map((t) => t.date)).toEqual([
       "2026-12-18",
       "2026-12-15",
@@ -121,7 +128,7 @@ describe("getRecentTransactions", () => {
   });
 
   it("transfer membawa nama akun tujuan", async () => {
-    const recent = await getRecentTransactions(10);
+    const recent = await getRecentTransactions(userId, 10);
     expect(recent.find((t) => t.type === "transfer")).toMatchObject({
       accountName: "BNI",
       toAccountName: "Mandiri",

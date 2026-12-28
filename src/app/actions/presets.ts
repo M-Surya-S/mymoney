@@ -34,12 +34,12 @@ export async function updatePresetAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, FIELDS);
   const parsed = PresetSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await updatePreset(assertId(id), parsed.data);
+  const result = await updatePreset(user.id, assertId(id), parsed.data);
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");
@@ -48,8 +48,8 @@ export async function updatePresetAction(
 
 // Dipakai dengan useActionState; state sebelumnya tidak dibutuhkan.
 export async function deletePresetAction(id: number): Promise<FormState> {
-  await requireAuth();
-  const result = await deletePreset(assertId(id));
+  const user = await requireAuth();
+  const result = await deletePreset(user.id, assertId(id));
   if (!result.ok) return serviceErrorState(result);
 
   revalidatePath("/", "layout");
@@ -58,7 +58,7 @@ export async function deletePresetAction(id: number): Promise<FormState> {
 
 /** Dipakai langsung sebagai action <form>, jadi tombol naik/turun bekerja tanpa JavaScript. */
 export async function movePresetAction(id: number, direction: "up" | "down"): Promise<void> {
-  await requireAuth();
-  await movePreset(assertId(id), direction === "up" ? "up" : "down");
+  const user = await requireAuth();
+  await movePreset(user.id, assertId(id), direction === "up" ? "up" : "down");
   revalidatePath("/", "layout");
 }

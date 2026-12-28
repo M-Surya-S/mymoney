@@ -46,13 +46,13 @@ export default function DashboardPage() {
 // query berjalan bersamaan lewat Promise.all, dan hasilnya dikirim sebagai
 // HTML. JavaScript di browser hanya untuk bagian interaktif (Collapsible, ExpenseDonut).
 async function Dashboard() {
-  await requireAuth();
+  const user = await requireAuth();
   const today = todayInWITA();
   const [balances, month, recent, categories] = await Promise.all([
-    getAccountBalances(),
-    getMonthSummary(today),
-    getRecentTransactions(5),
-    listCategories(),
+    getAccountBalances(user.id),
+    getMonthSummary(user.id, today),
+    getRecentTransactions(user.id, 5),
+    listCategories(user.id),
   ]);
   const totals = summarizeBalances(balances);
   // Urutan tetap pos pengeluaran (sort_order), dipakai untuk memberi warna.

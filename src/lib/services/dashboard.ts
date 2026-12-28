@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, categories, transactions } from "@/db/schema";
+import { accounts, categories, transactions, type UserId } from "@/db/schema";
 import { monthRange } from "@/lib/date";
 
-// Pemanggil (halaman) wajib cek login dulu dengan requireAuth().
+// Pemanggil (halaman) wajib cek login dulu dengan requireAuth(), lalu
+// meneruskan id user-nya.
 
 // SUM di MySQL menghasilkan DECIMAL yang dikirim mysql2 sebagai teks,
 // jadi diubah ke number. Nominal rupiah bulat aman di number.
@@ -16,9 +17,13 @@ const toNumber = (value: string | number | null) => Number(value ?? 0);
  * Rumusnya sama dengan calculateBalance() di src/lib/balance.ts.
  * Akun diarsipkan hanya ikut kalau saldonya bukan 0.
  */
-export async function getAccountBalances() {
+export async function getAccountBalances(userId: UserId) {
   const [rows, outgoing, incoming] = await Promise.all([
-    db.select().from(accounts).orderBy(asc(accounts.sortOrder), asc(accounts.id)),
+    db
+      .select()
+      .from(accounts)
+      .where(eq(accounts.userId, userId))
+      .orderBy(asc(accounts.sortOrder), asc(accounts.id)),
     // Perubahan saldo dari sisi akun_id (akun utama transaksi).
     db
       .select({
@@ -29,12 +34,13 @@ export async function getAccountBalances() {
         END)`,
       })
       .from(transactions)
+      .where(eq(transactions.userId, userId))
       .groupBy(transactions.accountId),
     // Transfer masuk ke to_account_id.
     db
       .select({ accountId: transactions.toAccountId, total: sql<string>`SUM(${transactions.amount})` })
       .from(transactions)
-      .where(eq(transactions.type, "transfer"))
+      .where(and(eq(transactions.userId, userId), eq(transactions.type, "transfer")))
       .groupBy(transactions.toAccountId),
   ]);
 
@@ -68,9 +74,13 @@ export function summarizeBalances(balances: readonly { balance: number }[]) {
  * Transfer dan penyesuaian saldo bukan pemasukan/pengeluaran, jadi tidak dihitung.
  * Biaya admin transfer adalah pengeluaran biasa, jadi ikut dihitung.
  */
-export async function getMonthSummary(today: string) {
+export async function getMonthSummary(userId: UserId, today: string) {
   const { start, end } = monthRange(today);
-  const inMonth = and(gte(transactions.date, start), lt(transactions.date, end));
+  const inMonth = and(
+    eq(transactions.userId, userId),
+    gte(transactions.date, start),
+    lt(transactions.date, end),
+  );
   const total = sql<string>`SUM(${transactions.amount})`;
 
   const [totals, byCategory] = await Promise.all([
@@ -103,9 +113,12 @@ export { getRecentTransactions, type TransactionRow as RecentTransaction } from 
  * Saldo satu akun dengan rumus yang sama seperti getAccountBalances().
  * Mengembalikan null kalau akunnya tidak ada.
  */
-export async function getAccountBalance(accountId: number): Promise<number | null> {
+export async function getAccountBalance(userId: UserId, accountId: number): Promise<number | null> {
   const [[account], [moves]] = await Promise.all([
-    db.select({ openingBalance: accounts.openingBalance }).from(accounts).where(eq(accounts.id, accountId)),
+    db
+      .select({ openingBalance: accounts.openingBalance })
+      .from(accounts)
+      .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId))),
     db
       .select({
         delta: sql<string>`COALESCE(SUM(CASE
@@ -117,9 +130,12 @@ export async function getAccountBalance(accountId: number): Promise<number | nul
       })
       .from(transactions)
       .where(
-        or(
-          eq(transactions.accountId, accountId),
-          and(eq(transactions.type, "transfer"), eq(transactions.toAccountId, accountId)),
+        and(
+          eq(transactions.userId, userId),
+          or(
+            eq(transactions.accountId, accountId),
+            and(eq(transactions.type, "transfer"), eq(transactions.toAccountId, accountId)),
+          ),
         ),
       ),
   ]);

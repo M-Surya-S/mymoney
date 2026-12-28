@@ -54,7 +54,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 Desain lengkap ada di `docs/MULTI-USER.md`.
 
 - 9a. Tabel `users` dan `user_id` di semua data, beserta migrasi data lama. (selesai)
-- 9b. Semua query disaring per user, dengan tes isolasi.
+- 9b. Semua query disaring per user, dengan tes isolasi. (selesai)
 - 9c. Login dengan username dan password dari database.
 - 9d. Mode demo: tombol "Coba demo", data contoh, dan pembersihan otomatis setelah 12 jam.
 - 9e. Dokumentasi dan pembaruan server, lalu dibuka untuk umum.
@@ -83,4 +83,4 @@ Env dibaca dari `.env.local` (salin dari `.env.example`). Skema DB diubah lewat 
 
 Struktur: logika data di `src/lib/services/*` (tanpa urusan HTTP, dites langsung ke DB), validasi Zod di `src/lib/validation/*`, Server Action tipis di `src/app/actions/*` (auth, validasi, panggil service, `revalidatePath`, `redirect`). Dengan `cacheComponents`, komponen yang membaca DB atau cookie harus di dalam `<Suspense>`.
 
-Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie. Setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts`. Fungsi itu mengembalikan user yang login. Fungsi service yang menambah data menerima `user.id` sebagai parameter pertama. Hasil query data user tidak boleh disimpan dengan `"use cache"`, karena bisa tampil ke user lain.
+Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie. Setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts`. Fungsi itu mengembalikan user yang login. Route Handler memakai `getCurrentUser()` dan menjawab 401 kalau hasilnya `null`. Setiap fungsi service yang memakai database menerima `user.id` sebagai parameter pertama dan menyaring semua query-nya dengan `eq(<tabel>.userId, userId)`. Fungsi service baru didaftarkan di `src/lib/services/isolation.db.test.ts`; tes itu gagal kalau ada yang terlewat. Hasil query data user tidak boleh disimpan dengan `"use cache"`, karena bisa tampil ke user lain.

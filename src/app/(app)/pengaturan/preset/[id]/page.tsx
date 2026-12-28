@@ -23,11 +23,11 @@ export default function UbahPresetPage({ params }: PageProps<"/pengaturan/preset
 }
 
 async function EditPreset({ params }: { params: Promise<{ id: string }> }) {
-  await requireAuth();
+  const user = await requireAuth();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
 
-  const preset = await getPreset(id);
+  const preset = await getPreset(user.id, id);
   if (!preset) notFound();
   const options = await presetFormOptions(preset.accountId, preset.categoryId);
 

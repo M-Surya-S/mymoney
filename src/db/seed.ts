@@ -2,7 +2,7 @@
 // (dicocokkan lewat nama) tidak ditimpa, jadi saldo awal yang sudah
 // diubah tetap aman.
 import "./load-env";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { todayInWITA } from "../lib/date";
 import { db, pool } from "./index";
 import { getOwnerId } from "./owner";
@@ -62,10 +62,15 @@ async function main() {
       .values(CATEGORIES.map((c, i) => ({ ...c, userId, sortOrder: i + 1 })))
       .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 
-    const accountRows = await tx.select({ id: accounts.id, name: accounts.name }).from(accounts);
+    // Hanya akun dan pos milik user ini: user lain boleh punya nama yang sama.
+    const accountRows = await tx
+      .select({ id: accounts.id, name: accounts.name })
+      .from(accounts)
+      .where(eq(accounts.userId, userId));
     const categoryRows = await tx
       .select({ id: categories.id, name: categories.name, kind: categories.kind })
-      .from(categories);
+      .from(categories)
+      .where(eq(categories.userId, userId));
 
     const accountId = (name: string) => {
       const row = accountRows.find((r) => r.name === name);

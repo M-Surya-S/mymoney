@@ -37,8 +37,8 @@ export default function AkunPage() {
 }
 
 async function AccountList() {
-  await requireAuth();
-  const rows = await listAccounts();
+  const user = await requireAuth();
+  const rows = await listAccounts(user.id);
   const active = rows.filter((a) => !a.archivedAt);
   const archived = rows.filter((a) => a.archivedAt);
 

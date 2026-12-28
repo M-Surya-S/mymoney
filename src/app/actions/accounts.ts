@@ -42,12 +42,12 @@ export async function updateAccountAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, FIELDS);
   const parsed = AccountInputSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await updateAccount(assertId(id), parsed.data);
+  const result = await updateAccount(user.id, assertId(id), parsed.data);
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");
@@ -55,15 +55,15 @@ export async function updateAccountAction(
 }
 
 export async function setAccountArchivedAction(id: number, archived: boolean): Promise<void> {
-  await requireAuth();
-  await setAccountArchived(assertId(id), archived === true);
+  const user = await requireAuth();
+  await setAccountArchived(user.id, assertId(id), archived === true);
   revalidatePath("/", "layout");
 }
 
 // Dipakai dengan useActionState; state sebelumnya tidak dibutuhkan.
 export async function deleteAccountAction(id: number): Promise<FormState> {
-  await requireAuth();
-  const result = await deleteAccount(assertId(id));
+  const user = await requireAuth();
+  const result = await deleteAccount(user.id, assertId(id));
   if (!result.ok) return serviceErrorState(result);
 
   revalidatePath("/", "layout");

@@ -31,9 +31,9 @@ describe("createAccount", () => {
   it("menyimpan akun baru di urutan paling akhir", async () => {
     await mustCreate(bni);
     const id = await mustCreate(mandiri);
-    const rows = await listAccounts();
+    const rows = await listAccounts(userId);
     expect(rows.map((r) => r.name)).toEqual(["BNI", "Mandiri"]);
-    expect((await getAccount(id))?.sortOrder).toBe(2);
+    expect((await getAccount(userId, id))?.sortOrder).toBe(2);
   });
 
   it("menolak nama yang sudah dipakai", async () => {
@@ -49,34 +49,34 @@ describe("createAccount", () => {
 describe("updateAccount", () => {
   it("mengubah data akun", async () => {
     const id = await mustCreate(bni);
-    const result = await updateAccount(id, { ...bni, name: "BNI Taplus", openingBalance: 5_000 });
+    const result = await updateAccount(userId, id, { ...bni, name: "BNI Taplus", openingBalance: 5_000 });
     expect(result.ok).toBe(true);
-    expect(await getAccount(id)).toMatchObject({ name: "BNI Taplus", openingBalance: 5_000 });
+    expect(await getAccount(userId, id)).toMatchObject({ name: "BNI Taplus", openingBalance: 5_000 });
   });
 
   it("menolak nama milik akun lain dan akun yang tidak ada", async () => {
     await mustCreate(bni);
     const id = await mustCreate(mandiri);
-    expect((await updateAccount(id, { ...mandiri, name: "BNI" })).ok).toBe(false);
-    expect((await updateAccount(99_999, bni)).ok).toBe(false);
+    expect((await updateAccount(userId, id, { ...mandiri, name: "BNI" })).ok).toBe(false);
+    expect((await updateAccount(userId, 99_999, bni)).ok).toBe(false);
   });
 });
 
 describe("setAccountArchived", () => {
   it("mengarsipkan dan mengaktifkan lagi", async () => {
     const id = await mustCreate(bni);
-    await setAccountArchived(id, true);
-    expect((await getAccount(id))?.archivedAt).toBeInstanceOf(Date);
-    await setAccountArchived(id, false);
-    expect((await getAccount(id))?.archivedAt).toBeNull();
+    await setAccountArchived(userId, id, true);
+    expect((await getAccount(userId, id))?.archivedAt).toBeInstanceOf(Date);
+    await setAccountArchived(userId, id, false);
+    expect((await getAccount(userId, id))?.archivedAt).toBeNull();
   });
 });
 
 describe("deleteAccount", () => {
   it("menghapus akun yang belum dipakai", async () => {
     const id = await mustCreate(bni);
-    expect(await deleteAccount(id)).toEqual({ ok: true, id });
-    expect(await getAccount(id)).toBeNull();
+    expect(await deleteAccount(userId, id)).toEqual({ ok: true, id });
+    expect(await getAccount(userId, id)).toBeNull();
   });
 
   it("menolak akun yang sudah punya transaksi, termasuk sebagai tujuan transfer", async () => {
@@ -91,10 +91,10 @@ describe("deleteAccount", () => {
       toAccountId: to,
     });
 
-    expect(await getAccountUsage(to)).toEqual({ transactions: 1, presets: 0 });
-    const result = await deleteAccount(to);
+    expect(await getAccountUsage(userId, to)).toEqual({ transactions: 1, presets: 0 });
+    const result = await deleteAccount(userId, to);
     expect(result.ok).toBe(false);
-    expect(await getAccount(to)).not.toBeNull();
+    expect(await getAccount(userId, to)).not.toBeNull();
   });
 
   it("menolak akun yang dipakai tombol cepat", async () => {
@@ -105,6 +105,10 @@ describe("deleteAccount", () => {
       .$returningId();
     await db.insert(presets).values({ userId, name: "Tahu", categoryId, accountId: id });
 
-    expect((await deleteAccount(id)).ok).toBe(false);
+    expect((await deleteAccount(userId, id)).ok).toBe(false);
+  });
+
+  it("menolak akun yang tidak ada", async () => {
+    expect(await deleteAccount(userId, 99_999)).toEqual({ ok: false, error: "Akun tidak ditemukan." });
   });
 });

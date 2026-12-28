@@ -31,11 +31,11 @@ export default function DetailTransaksiPage({ params }: PageProps<"/riwayat/[id]
 }
 
 async function Detail({ params }: { params: PageProps<"/riwayat/[id]">["params"] }) {
-  await requireAuth();
+  const user = await requireAuth();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
 
-  const detail = await getTransactionDetail(id);
+  const detail = await getTransactionDetail(user.id, id);
   if (!detail) notFound();
   const { tx, fee } = detail;
   const month = tx.date.slice(0, 7);
