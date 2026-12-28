@@ -28,12 +28,12 @@ export async function createIncomeExpenseAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, FIELDS);
   const parsed = IncomeExpenseSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await createIncomeExpense(parsed.data, { today: todayInWITA() });
+  const result = await createIncomeExpense(user.id, parsed.data, { today: todayInWITA() });
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");
@@ -52,12 +52,12 @@ export async function createTransferAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, TRANSFER_FIELDS);
   const parsed = TransferSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await createTransfer(parsed.data, { today: todayInWITA() });
+  const result = await createTransfer(user.id, parsed.data, { today: todayInWITA() });
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");
@@ -77,8 +77,8 @@ export async function createTransferAction(
  * id dan bulan diikat lewat .bind() di halaman, jadi diperiksa lagi di sini.
  */
 export async function deleteTransactionAction(id: number, month: string): Promise<FormState> {
-  await requireAuth();
-  const result = await deleteTransaction(assertId(id));
+  const user = await requireAuth();
+  const result = await deleteTransaction(user.id, assertId(id));
   if (!result.ok) return serviceErrorState(result);
 
   revalidatePath("/", "layout");
@@ -91,13 +91,15 @@ export async function updateIncomeExpenseAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const txId = assertId(id);
   const values = readForm(formData, FIELDS);
   const parsed = IncomeExpenseSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await updateIncomeExpense(txId, parsed.data, { today: todayInWITA() });
+  const result = await updateIncomeExpense(user.id, txId, parsed.data, {
+    today: todayInWITA(),
+  });
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");
@@ -110,13 +112,13 @@ export async function updateTransferAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const txId = assertId(id);
   const values = readForm(formData, TRANSFER_FIELDS);
   const parsed = TransferSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await updateTransfer(txId, parsed.data, { today: todayInWITA() });
+  const result = await updateTransfer(user.id, txId, parsed.data, { today: todayInWITA() });
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");
@@ -129,12 +131,14 @@ export async function createAdjustmentAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAuth();
+  const user = await requireAuth();
   const values = readForm(formData, ["actualAmount", "note"]);
   const parsed = AdjustmentSchema.safeParse(values);
   if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const result = await createAdjustment(assertId(accountId), parsed.data, { today: todayInWITA() });
+  const result = await createAdjustment(user.id, assertId(accountId), parsed.data, {
+    today: todayInWITA(),
+  });
   if (!result.ok) return serviceErrorState(result, values);
 
   revalidatePath("/", "layout");

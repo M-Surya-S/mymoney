@@ -1,8 +1,9 @@
-// Dijalankan sekali sebelum tes DB: buat database tes lalu jalankan migrasi.
+// Dijalankan sekali sebelum tes DB: buat database tes, jalankan migrasi, lalu
+// kosongkan tabelnya.
 import { drizzle } from "drizzle-orm/mysql2";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import mysql from "mysql2/promise";
-import { TEST_DATABASE_NAME, TEST_DATABASE_URL } from "./config";
+import { TABLES, TEST_DATABASE_NAME, TEST_DATABASE_URL } from "./config";
 
 export default async function setup() {
   const serverUrl = new URL(TEST_DATABASE_URL);
@@ -23,6 +24,12 @@ export default async function setup() {
   const connection = await mysql.createConnection(TEST_DATABASE_URL);
   try {
     await migrate(drizzle({ client: connection }), { migrationsFolder: "./drizzle" });
+
+    // resetDb() memakai DELETE, yang tidak mengembalikan AUTO_INCREMENT ke 1.
+    // Tanpa TRUNCATE di sini, id terus naik di setiap "npm test" sampai
+    // menyentuh 99_999, id yang dipakai tes sebagai "tidak ada".
+    await connection.query("SET FOREIGN_KEY_CHECKS = 0");
+    for (const table of TABLES) await connection.query(`TRUNCATE TABLE \`${table}\``);
   } finally {
     await connection.end();
   }

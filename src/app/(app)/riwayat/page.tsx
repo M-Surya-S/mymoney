@@ -34,13 +34,13 @@ export default function RiwayatPage({ searchParams }: PageProps<"/riwayat">) {
 }
 
 async function History({ searchParams }: { searchParams: PageProps<"/riwayat">["searchParams"] }) {
-  await requireAuth();
+  const user = await requireAuth();
   const today = todayInWITA();
   const filters = parseHistoryFilters(await searchParams, today);
   const [rows, accounts, categories] = await Promise.all([
-    listTransactions(filters),
-    listAccounts(),
-    listCategories(),
+    listTransactions(user.id, filters),
+    listAccounts(user.id),
+    listCategories(user.id),
   ]);
 
   // Akun dan pos yang diarsipkan tetap bisa dipilih, karena riwayatnya masih ada.

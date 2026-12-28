@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { todayInWITA } from "@/lib/date";
 import { listAllTransactions, listTransactions } from "@/lib/services/transaction-list";
 import { transactionsToCsv } from "@/lib/transactions-csv";
@@ -19,20 +19,19 @@ export async function GET(request: NextRequest) {
   // proxy.ts sudah mengalihkan pengunjung tanpa cookie ke /login. Di sini sesi
   // diperiksa ulang (lapisan kedua); untuk unduhan file, jawaban 401 lebih
   // tepat daripada redirect requireAuth().
-  if (!(await isAuthenticated())) {
-    return new Response("Harus login dulu.", { status: 401 });
-  }
+  const user = await getCurrentUser();
+  if (!user) return new Response("Harus login dulu.", { status: 401 });
 
   const params = request.nextUrl.searchParams;
   const today = todayInWITA();
   let rows;
   let label;
   if (params.get("semua") === "1") {
-    rows = await listAllTransactions();
+    rows = await listAllTransactions(user.id);
     label = `semua-${today}`;
   } else {
     const filters = parseHistoryFilters(Object.fromEntries(params), today);
-    rows = await listTransactions(filters);
+    rows = await listTransactions(user.id, filters);
     // Nama file menyebut bulannya; filter lain cukup ditandai "-filter".
     const filtered = toHistoryQuery(filters) !== `bulan=${filters.month}`;
     label = `${filters.month}${filtered ? "-filter" : ""}`;

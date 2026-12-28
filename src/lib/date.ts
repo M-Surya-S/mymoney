@@ -41,6 +41,18 @@ export function formatTanggal(isoDate: string): string {
   return displayDateFormatter.format(new Date(Date.UTC(y, m - 1, d)));
 }
 
+/**
+ * Sisa waktu dalam milidetik -> "11 jam 45 menit", atau null kalau sudah habis.
+ * Dibulatkan ke atas per menit, jadi "0 menit" tidak pernah tampil.
+ */
+export function formatSisaWaktu(ms: number): string | null {
+  if (ms <= 0) return null;
+  const minutes = Math.ceil(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours} jam`, rest > 0 && `${rest} menit`].filter(Boolean).join(" ");
+}
+
 /** Rentang bulan dari tanggal "YYYY-MM-DD": awal bulan dan awal bulan berikutnya. */
 export function monthRange(isoDate: string): { start: string; end: string } {
   const [y, m] = isoDate.split("-").map(Number);

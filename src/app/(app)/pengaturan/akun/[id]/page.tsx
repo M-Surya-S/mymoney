@@ -32,14 +32,14 @@ export default function UbahAkunPage({ params }: PageProps<"/pengaturan/akun/[id
 }
 
 async function EditAccount({ params }: { params: Promise<{ id: string }> }) {
-  await requireAuth();
+  const user = await requireAuth();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
 
   const [account, usage, balance] = await Promise.all([
-    getAccount(id),
-    getAccountUsage(id),
-    getAccountBalance(id),
+    getAccount(user.id, id),
+    getAccountUsage(user.id, id),
+    getAccountBalance(user.id, id),
   ]);
   if (!account) notFound();
 

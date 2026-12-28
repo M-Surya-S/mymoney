@@ -22,17 +22,20 @@ export default function CatatPage() {
 }
 
 async function CatatForm() {
-  await requireAuth();
+  const user = await requireAuth();
   const [accounts, categories, presets] = await Promise.all([
-    listAccounts(),
-    listCategories(),
-    listQuickPresets(),
+    listAccounts(user.id),
+    listCategories(user.id),
+    listQuickPresets(user.id),
   ]);
 
   // Hanya data yang dibutuhkan form yang dikirim ke Client Component,
-  // dan akun/pos yang diarsipkan tidak ditampilkan.
+  // dan akun/pos yang diarsipkan tidak ditampilkan. `key` membuat React memasang
+  // ulang form kalau user-nya berganti lewat tab lain, jadi isian user
+  // sebelumnya tidak terbawa.
   return (
     <CatatForms
+      key={user.id}
       accounts={accounts
         .filter((a) => !a.archivedAt)
         .map(({ id, name, type }) => ({ id, name, type }))}

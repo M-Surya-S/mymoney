@@ -22,14 +22,14 @@ export default function UbahTransaksiPage({ params }: PageProps<"/riwayat/[id]/u
 }
 
 async function EditTransaction({ params }: { params: PageProps<"/riwayat/[id]/ubah">["params"] }) {
-  await requireAuth();
+  const user = await requireAuth();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
 
   const [detail, accounts, categories] = await Promise.all([
-    getTransactionDetail(id),
-    listAccounts(),
-    listCategories(),
+    getTransactionDetail(user.id, id),
+    listAccounts(user.id),
+    listCategories(user.id),
   ]);
   if (!detail) notFound();
   const { tx, fee } = detail;

@@ -1,7 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { ADMIN_FEE_SLUG, accounts, categories, transactions } from "@/db/schema";
+import { ADMIN_FEE_SLUG, accounts, categories, transactions, type UserId } from "@/db/schema";
 import { calculateBalance } from "@/lib/balance";
 import { resetDb } from "@/test/db";
 import {
@@ -16,6 +16,7 @@ import { getAccountBalance } from "./dashboard";
 
 const TODAY = "2026-12-18";
 
+let userId: UserId;
 let mandiri: number;
 let harian: number;
 let gaji: number;
@@ -23,7 +24,7 @@ let gaji: number;
 async function insertAccount(name: string, openingDate = "2026-12-01", archived = false) {
   const [{ id }] = await db
     .insert(accounts)
-    .values({ name, type: "bank", openingDate, archivedAt: archived ? new Date() : null })
+    .values({ userId, name, type: "bank", openingDate, archivedAt: archived ? new Date() : null })
     .$returningId();
   return id;
 }
@@ -31,13 +32,13 @@ async function insertAccount(name: string, openingDate = "2026-12-01", archived 
 async function insertCategory(name: string, kind: "income" | "expense", archived = false) {
   const [{ id }] = await db
     .insert(categories)
-    .values({ name, kind, archivedAt: archived ? new Date() : null })
+    .values({ userId, name, kind, archivedAt: archived ? new Date() : null })
     .$returningId();
   return id;
 }
 
 beforeEach(async () => {
-  await resetDb();
+  userId = await resetDb();
   mandiri = await insertAccount("Mandiri");
   harian = await insertCategory("Harian", "expense");
   gaji = await insertCategory("Gaji magang", "income");
@@ -54,7 +55,7 @@ const expense = () => ({
 
 describe("createIncomeExpense", () => {
   it("menyimpan pengeluaran", async () => {
-    const result = await createIncomeExpense(expense(), { today: TODAY });
+    const result = await createIncomeExpense(userId, expense(), { today: TODAY });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
@@ -73,7 +74,8 @@ describe("createIncomeExpense", () => {
 
   it("menyimpan pemasukan dengan pos pemasukan", async () => {
     const result = await createIncomeExpense(
-      { ...expense(), type: "income", amount: 4_300_000, categoryId: gaji, note: null },
+      userId,
+      { ...expense(), type: "income", amount: 3_500_000, categoryId: gaji, note: null },
       { today: TODAY },
     );
     expect(result.ok).toBe(true);
@@ -81,10 +83,10 @@ describe("createIncomeExpense", () => {
 
   it("menolak pos yang jenisnya tidak cocok", async () => {
     expect(
-      await createIncomeExpense({ ...expense(), categoryId: gaji }, { today: TODAY }),
+      await createIncomeExpense(userId, { ...expense(), categoryId: gaji }, { today: TODAY }),
     ).toEqual({ ok: false, field: "categoryId", error: "Pos ini bukan pos pengeluaran." });
     expect(
-      await createIncomeExpense({ ...expense(), type: "income" }, { today: TODAY }),
+      await createIncomeExpense(userId, { ...expense(), type: "income" }, { today: TODAY }),
     ).toEqual({ ok: false, field: "categoryId", error: "Pos ini bukan pos pemasukan." });
   });
 
@@ -98,14 +100,14 @@ describe("createIncomeExpense", () => {
       [{ categoryId: oldCategory }, "categoryId"],
       [{ categoryId: 99_999 }, "categoryId"],
     ] as const) {
-      const result = await createIncomeExpense({ ...expense(), ...patch }, { today: TODAY });
+      const result = await createIncomeExpense(userId, { ...expense(), ...patch }, { today: TODAY });
       expect(result).toMatchObject({ ok: false, field });
     }
     expect(await db.select().from(transactions)).toHaveLength(0);
   });
 
   it("menolak tanggal sebelum tanggal saldo awal akun", async () => {
-    const result = await createIncomeExpense({ ...expense(), date: "2026-11-30" }, { today: TODAY });
+    const result = await createIncomeExpense(userId, { ...expense(), date: "2026-11-30" }, { today: TODAY });
     expect(result).toEqual({
       ok: false,
       field: "date",
@@ -114,7 +116,7 @@ describe("createIncomeExpense", () => {
   });
 
   it("menolak tanggal setelah hari ini", async () => {
-    const result = await createIncomeExpense({ ...expense(), date: "2026-12-19" }, { today: TODAY });
+    const result = await createIncomeExpense(userId, { ...expense(), date: "2026-12-19" }, { today: TODAY });
     expect(result).toEqual({ ok: false, field: "date", error: "Tanggal tidak boleh setelah hari ini." });
   });
 });
@@ -127,13 +129,13 @@ describe("createTransfer", () => {
     bni = await insertAccount("BNI");
     const [{ id }] = await db
       .insert(categories)
-      .values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
+      .values({ userId, name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
       .$returningId();
     adminFee = id;
   });
 
   const transfer = () => ({
-    amount: 850_000,
+    amount: 600_000,
     fromAccountId: bni,
     toAccountId: mandiri,
     fee: 0,
@@ -144,14 +146,14 @@ describe("createTransfer", () => {
   const allRows = () => db.select().from(transactions).orderBy(asc(transactions.id));
 
   it("transfer tanpa biaya admin: satu baris transfer", async () => {
-    const result = await createTransfer(transfer(), { today: TODAY });
+    const result = await createTransfer(userId, transfer(), { today: TODAY });
     expect(result.ok).toBe(true);
 
     const rows = await allRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       type: "transfer",
-      amount: 850_000,
+      amount: 600_000,
       accountId: bni,
       toAccountId: mandiri,
       categoryId: null,
@@ -161,14 +163,14 @@ describe("createTransfer", () => {
   });
 
   it("transfer dengan biaya admin: biaya jadi pengeluaran dari akun asal, tertaut ke transfernya", async () => {
-    const result = await createTransfer({ ...transfer(), fee: 2_500 }, { today: TODAY });
+    const result = await createTransfer(userId, { ...transfer(), fee: 2_500 }, { today: TODAY });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
     const rows = await allRows();
     expect(rows).toHaveLength(2);
     const [parent, fee] = rows;
-    expect(parent).toMatchObject({ id: result.id, type: "transfer", amount: 850_000 });
+    expect(parent).toMatchObject({ id: result.id, type: "transfer", amount: 600_000 });
     expect(fee).toMatchObject({
       type: "expense",
       amount: 2_500,
@@ -180,8 +182,8 @@ describe("createTransfer", () => {
     });
 
     // Saldo: asal berkurang nominal + biaya, tujuan bertambah nominal saja.
-    expect(calculateBalance(bni, 1_000_000, rows)).toBe(1_000_000 - 850_000 - 2_500);
-    expect(calculateBalance(mandiri, 0, rows)).toBe(850_000);
+    expect(calculateBalance(bni, 1_000_000, rows)).toBe(1_000_000 - 600_000 - 2_500);
+    expect(calculateBalance(mandiri, 0, rows)).toBe(600_000);
   });
 
   it("gagal bersama: kalau biaya admin gagal disimpan, transfer juga batal", async () => {
@@ -196,7 +198,7 @@ describe("createTransfer", () => {
         END`),
     );
     try {
-      await expect(createTransfer({ ...transfer(), fee: 2_500 }, { today: TODAY })).rejects.toThrow();
+      await expect(createTransfer(userId, { ...transfer(), fee: 2_500 }, { today: TODAY })).rejects.toThrow();
       expect(await allRows()).toHaveLength(0);
     } finally {
       await db.execute(sql.raw("DROP TRIGGER IF EXISTS fail_fee"));
@@ -211,7 +213,7 @@ describe("createTransfer", () => {
       [{ toAccountId: old }, "toAccountId"],
       [{ toAccountId: 99_999 }, "toAccountId"],
     ] as const) {
-      expect(await createTransfer({ ...transfer(), ...patch }, { today: TODAY })).toMatchObject({
+      expect(await createTransfer(userId, { ...transfer(), ...patch }, { today: TODAY })).toMatchObject({
         ok: false,
         field,
       });
@@ -222,16 +224,16 @@ describe("createTransfer", () => {
   it("menolak tanggal sebelum saldo awal salah satu akun atau setelah hari ini", async () => {
     const baru = await insertAccount("Baru", "2026-12-10");
     expect(
-      await createTransfer({ ...transfer(), toAccountId: baru, date: "2026-12-05" }, { today: TODAY }),
+      await createTransfer(userId, { ...transfer(), toAccountId: baru, date: "2026-12-05" }, { today: TODAY }),
     ).toMatchObject({ ok: false, field: "date" });
     expect(
-      await createTransfer({ ...transfer(), date: "2026-12-19" }, { today: TODAY }),
+      await createTransfer(userId, { ...transfer(), date: "2026-12-19" }, { today: TODAY }),
     ).toMatchObject({ ok: false, field: "date" });
   });
 
   it("menolak biaya admin kalau pos Biaya admin tidak ada", async () => {
     await db.delete(categories).where(eq(categories.id, adminFee));
-    expect(await createTransfer({ ...transfer(), fee: 2_500 }, { today: TODAY })).toMatchObject({
+    expect(await createTransfer(userId, { ...transfer(), fee: 2_500 }, { today: TODAY })).toMatchObject({
       ok: false,
       field: "fee",
     });
@@ -247,22 +249,23 @@ describe("deleteTransaction", () => {
     bni = await insertAccount("BNI");
     const [{ id }] = await db
       .insert(categories)
-      .values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
+      .values({ userId, name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
       .$returningId();
     adminFee = id;
   });
 
   const transferWithFee = () =>
     createTransfer(
-      { amount: 850_000, fromAccountId: bni, toAccountId: mandiri, fee: 2_500, date: TODAY, note: null },
+      userId,
+      { amount: 600_000, fromAccountId: bni, toAccountId: mandiri, fee: 2_500, date: TODAY, note: null },
       { today: TODAY },
     );
   const count = async () => (await db.select().from(transactions)).length;
 
   it("menghapus pemasukan/pengeluaran", async () => {
-    const created = await createIncomeExpense(expense(), { today: TODAY });
+    const created = await createIncomeExpense(userId, expense(), { today: TODAY });
     if (!created.ok) throw new Error("gagal membuat data tes");
-    expect(await deleteTransaction(created.id)).toEqual({ ok: true, id: created.id });
+    expect(await deleteTransaction(userId, created.id)).toEqual({ ok: true, id: created.id });
     expect(await count()).toBe(0);
   });
 
@@ -270,7 +273,7 @@ describe("deleteTransaction", () => {
     const created = await transferWithFee();
     if (!created.ok) throw new Error("gagal membuat data tes");
     expect(await count()).toBe(2);
-    expect((await deleteTransaction(created.id)).ok).toBe(true);
+    expect((await deleteTransaction(userId, created.id)).ok).toBe(true);
     expect(await count()).toBe(0);
   });
 
@@ -278,20 +281,20 @@ describe("deleteTransaction", () => {
     const created = await transferWithFee();
     if (!created.ok) throw new Error("gagal membuat data tes");
     const [fee] = await db.select().from(transactions).where(eq(transactions.categoryId, adminFee));
-    expect((await deleteTransaction(fee.id)).ok).toBe(true);
+    expect((await deleteTransaction(userId, fee.id)).ok).toBe(true);
     const rest = await db.select().from(transactions);
     expect(rest).toHaveLength(1);
     expect(rest[0]).toMatchObject({ id: created.id, type: "transfer" });
   });
 
   it("transaksi yang tidak ada", async () => {
-    expect(await deleteTransaction(99_999)).toEqual({ ok: false, error: "Transaksi tidak ditemukan." });
+    expect(await deleteTransaction(userId, 99_999)).toEqual({ ok: false, error: "Transaksi tidak ditemukan." });
   });
 });
 
 describe("updateIncomeExpense", () => {
   const create = async () => {
-    const result = await createIncomeExpense(expense(), { today: TODAY });
+    const result = await createIncomeExpense(userId, expense(), { today: TODAY });
     if (!result.ok) throw new Error("gagal membuat data tes");
     return result.id;
   };
@@ -302,6 +305,7 @@ describe("updateIncomeExpense", () => {
     const bri = await insertAccount("BRI");
     const motor = await insertCategory("Motor", "expense");
     const result = await updateIncomeExpense(
+      userId,
       id,
       { ...expense(), amount: 40_000, accountId: bri, categoryId: motor, date: "2026-12-10", note: "bensin" },
       { today: TODAY },
@@ -319,7 +323,7 @@ describe("updateIncomeExpense", () => {
   it("jenis tidak bisa diganti", async () => {
     const id = await create();
     expect(
-      await updateIncomeExpense(id, { ...expense(), type: "income", categoryId: gaji }, { today: TODAY }),
+      await updateIncomeExpense(userId, id, { ...expense(), type: "income", categoryId: gaji }, { today: TODAY }),
     ).toMatchObject({ ok: false });
   });
 
@@ -327,31 +331,32 @@ describe("updateIncomeExpense", () => {
     const id = await create();
     await db.update(accounts).set({ archivedAt: new Date() }).where(eq(accounts.id, mandiri));
     await db.update(categories).set({ archivedAt: new Date() }).where(eq(categories.id, harian));
-    expect((await updateIncomeExpense(id, { ...expense(), amount: 30_000 }, { today: TODAY })).ok).toBe(true);
+    expect((await updateIncomeExpense(userId, id, { ...expense(), amount: 30_000 }, { today: TODAY })).ok).toBe(true);
 
     const old = await insertAccount("Lama", "2026-12-01", true);
-    expect(await updateIncomeExpense(id, { ...expense(), accountId: old }, { today: TODAY })).toMatchObject({
+    expect(await updateIncomeExpense(userId, id, { ...expense(), accountId: old }, { today: TODAY })).toMatchObject({
       ok: false,
       field: "accountId",
     });
   });
 
   it("menolak transaksi yang tidak ada dan biaya admin (diubah lewat transfernya)", async () => {
-    expect(await updateIncomeExpense(99_999, expense(), { today: TODAY })).toMatchObject({ ok: false });
+    expect(await updateIncomeExpense(userId, 99_999, expense(), { today: TODAY })).toMatchObject({ ok: false });
 
     const bni = await insertAccount("BNI");
     const [{ id: adminFee }] = await db
       .insert(categories)
-      .values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
+      .values({ userId, name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG })
       .$returningId();
     const tf = await createTransfer(
+      userId,
       { amount: 10_000, fromAccountId: bni, toAccountId: mandiri, fee: 1_000, date: TODAY, note: null },
       { today: TODAY },
     );
     if (!tf.ok) throw new Error("gagal membuat data tes");
     const [fee] = await db.select().from(transactions).where(eq(transactions.parentId, tf.id));
     expect(
-      await updateIncomeExpense(fee.id, { ...expense(), accountId: bni, categoryId: adminFee }, { today: TODAY }),
+      await updateIncomeExpense(userId, fee.id, { ...expense(), accountId: bni, categoryId: adminFee }, { today: TODAY }),
     ).toMatchObject({ ok: false });
   });
 });
@@ -363,7 +368,7 @@ describe("updateTransfer", () => {
   beforeEach(async () => {
     bni = await insertAccount("BNI");
     bri = await insertAccount("BRI");
-    await db.insert(categories).values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG });
+    await db.insert(categories).values({ userId, name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG });
   });
 
   const transfer = (fee: number) => ({
@@ -375,7 +380,7 @@ describe("updateTransfer", () => {
     note: null,
   });
   const create = async (fee: number) => {
-    const result = await createTransfer(transfer(fee), { today: TODAY });
+    const result = await createTransfer(userId, transfer(fee), { today: TODAY });
     if (!result.ok) throw new Error("gagal membuat data tes");
     return result.id;
   };
@@ -385,6 +390,7 @@ describe("updateTransfer", () => {
   it("mengubah transfer dan memperbarui biaya admin (akun asal, tanggal, catatan ikut)", async () => {
     const id = await create(2_500);
     const result = await updateTransfer(
+      userId,
       id,
       { ...transfer(5_000), fromAccountId: bri, toAccountId: bni, amount: 200_000, date: "2026-12-10" },
       { today: TODAY },
@@ -405,35 +411,51 @@ describe("updateTransfer", () => {
     const id = await create(0);
     expect(await feeOf(id)).toBeNull();
 
-    await updateTransfer(id, transfer(1_000), { today: TODAY });
+    await updateTransfer(userId, id, transfer(1_000), { today: TODAY });
     expect(await feeOf(id)).toMatchObject({ amount: 1_000 });
 
-    await updateTransfer(id, transfer(0), { today: TODAY });
+    await updateTransfer(userId, id, transfer(0), { today: TODAY });
     expect(await feeOf(id)).toBeNull();
     expect(await db.select().from(transactions)).toHaveLength(1);
   });
 
+  it("diubah dari dua tab bersamaan: hasilnya salah satu isian, bukan campuran", async () => {
+    for (let i = 0; i < 20; i++) {
+      const id = await create(2_500);
+      await Promise.all([
+        updateTransfer(userId, id, { ...transfer(0), amount: 100_000 }, { today: TODAY }),
+        updateTransfer(userId, id, { ...transfer(999), amount: 200_000 }, { today: TODAY }),
+      ]);
+      const [tf] = await db.select().from(transactions).where(eq(transactions.id, id));
+      const hasil = { amount: tf.amount, fee: (await feeOf(id))?.amount ?? 0 };
+      expect([
+        { amount: 100_000, fee: 0 },
+        { amount: 200_000, fee: 999 },
+      ]).toContainEqual(hasil);
+    }
+  });
+
   it("menolak akun sama dan transaksi yang bukan transfer", async () => {
     const id = await create(0);
-    expect(await updateTransfer(id, { ...transfer(0), toAccountId: bni }, { today: TODAY })).toMatchObject({
+    expect(await updateTransfer(userId, id, { ...transfer(0), toAccountId: bni }, { today: TODAY })).toMatchObject({
       ok: false,
       field: "toAccountId",
     });
 
-    const other = await createIncomeExpense(expense(), { today: TODAY });
+    const other = await createIncomeExpense(userId, expense(), { today: TODAY });
     if (!other.ok) throw new Error("gagal membuat data tes");
-    expect(await updateTransfer(other.id, transfer(0), { today: TODAY })).toMatchObject({ ok: false });
+    expect(await updateTransfer(userId, other.id, transfer(0), { today: TODAY })).toMatchObject({ ok: false });
   });
 });
 
 describe("createAdjustment", () => {
-  const balance = async (id: number) => (await getAccountBalance(id))!;
+  const balance = async (id: number) => (await getAccountBalance(userId, id))!;
 
   it("mencatat selisih saldo asli dan saldo aplikasi, bertanggal hari ini", async () => {
     await db.update(accounts).set({ openingBalance: 100_000 }).where(eq(accounts.id, mandiri));
-    await createIncomeExpense(expense(), { today: TODAY }); // −25.000 → 75.000
+    await createIncomeExpense(userId, expense(), { today: TODAY }); // −25.000 → 75.000
 
-    const result = await createAdjustment(mandiri, { actualAmount: 70_000, note: null }, { today: TODAY });
+    const result = await createAdjustment(userId, mandiri, { actualAmount: 70_000, note: null }, { today: TODAY });
     expect(result).toMatchObject({ ok: true, delta: -5_000 });
     expect(await balance(mandiri)).toBe(70_000);
 
@@ -444,10 +466,10 @@ describe("createAdjustment", () => {
   it("paylater: isian adalah sisa utang, jadi saldonya negatif", async () => {
     const [{ id: spay }] = await db
       .insert(accounts)
-      .values({ name: "SPayLater", type: "paylater", openingBalance: -200_000, openingDate: "2026-12-01" })
+      .values({ userId, name: "SPayLater", type: "paylater", openingBalance: -200_000, openingDate: "2026-12-01" })
       .$returningId();
 
-    expect(await createAdjustment(spay, { actualAmount: 150_000, note: null }, { today: TODAY })).toMatchObject({
+    expect(await createAdjustment(userId, spay, { actualAmount: 150_000, note: null }, { today: TODAY })).toMatchObject({
       ok: true,
       delta: 50_000,
     });
@@ -455,11 +477,11 @@ describe("createAdjustment", () => {
   });
 
   it("menolak kalau saldo sudah sama atau akun tidak ada", async () => {
-    expect(await createAdjustment(mandiri, { actualAmount: 0, note: null }, { today: TODAY })).toMatchObject({
+    expect(await createAdjustment(userId, mandiri, { actualAmount: 0, note: null }, { today: TODAY })).toMatchObject({
       ok: false,
       field: "actualAmount",
     });
-    expect(await createAdjustment(99_999, { actualAmount: 1, note: null }, { today: TODAY })).toMatchObject({
+    expect(await createAdjustment(userId, 99_999, { actualAmount: 1, note: null }, { today: TODAY })).toMatchObject({
       ok: false,
     });
     expect(await db.select().from(transactions)).toHaveLength(0);
@@ -467,13 +489,14 @@ describe("createAdjustment", () => {
 
   it("saldo akun memperhitungkan transfer masuk dan keluar", async () => {
     const bni = await insertAccount("BNI");
-    await db.insert(categories).values({ name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG });
+    await db.insert(categories).values({ userId, name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG });
     await createTransfer(
+      userId,
       { amount: 30_000, fromAccountId: bni, toAccountId: mandiri, fee: 1_000, date: TODAY, note: null },
       { today: TODAY },
     );
     expect(await balance(mandiri)).toBe(30_000);
     expect(await balance(bni)).toBe(-31_000);
-    expect(await getAccountBalance(99_999)).toBeNull();
+    expect(await getAccountBalance(userId, 99_999)).toBeNull();
   });
 });

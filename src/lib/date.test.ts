@@ -4,6 +4,7 @@ import {
   addMonths,
   formatBulan,
   formatHari,
+  formatSisaWaktu,
   formatTanggal,
   isValidIsoDate,
   monthRange,
@@ -61,6 +62,23 @@ describe("addMonths", () => {
   it("menggeser bulan 'YYYY-MM', termasuk pergantian tahun", () => {
     expect(addMonths("2026-12", 1)).toBe("2027-01");
     expect(addMonths("2026-01", -1)).toBe("2025-12");
+  });
+});
+
+describe("formatSisaWaktu", () => {
+  const MENIT = 60_000;
+  const JAM = 60 * MENIT;
+
+  it.each([
+    [12 * JAM, "12 jam"],
+    [12 * JAM - 1_000, "12 jam"], // dibulatkan ke atas per menit
+    [11 * JAM + 45 * MENIT, "11 jam 45 menit"],
+    [59 * MENIT, "59 menit"],
+    [1, "1 menit"],
+    [0, null],
+    [-5 * MENIT, null],
+  ])("%i ms menjadi %s", (ms, teks) => {
+    expect(formatSisaWaktu(ms)).toBe(teks);
   });
 });
 

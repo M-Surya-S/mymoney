@@ -1,42 +1,48 @@
 "use server";
 
-import { redirect } from "next/navigation";
-import * as z from "zod";
+import { RedirectType, redirect } from "next/navigation";
+import type { UserId } from "@/db/schema";
 import { endSession, startSession } from "@/lib/auth";
-import { LoginRateLimiter } from "@/lib/login-rate-limiter";
-import { verifyPassword } from "@/lib/password";
-
-export type LoginState = { error?: string };
-
-const LoginSchema = z.object({
-  password: z.string().min(1, { error: "Password wajib diisi." }),
-});
+import { createDemo } from "@/lib/demo";
+import { readForm, validationErrorState, type FormState } from "@/lib/form-state";
+import { checkLogin } from "@/lib/login";
+import { RateLimiter } from "@/lib/rate-limiter";
+import { LoginSchema } from "@/lib/validation/login";
 
 // Disimpan di globalThis supaya hitungan tidak ter-reset saat hot reload.
-const globalForLimiter = globalThis as unknown as { loginLimiter?: LoginRateLimiter };
-const limiter = (globalForLimiter.loginLimiter ??= new LoginRateLimiter());
+const globalForLimiter = globalThis as unknown as {
+  loginAttempts?: RateLimiter<UserId>;
+  demoStarts?: RateLimiter<"demo">;
+};
+// 5 kali gagal per 15 menit untuk setiap user.
+const loginLimiter = (globalForLimiter.loginAttempts ??= new RateLimiter(5, 15 * 60_000));
+// 100 demo baru per jam untuk semua pengunjung, supaya disk server tidak penuh.
+const demoLimiter = (globalForLimiter.demoStarts ??= new RateLimiter(100, 60 * 60_000));
 
-export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const parsed = LoginSchema.safeParse({ password: formData.get("password") ?? "" });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const input = readForm(formData, ["username", "password"]);
+  // Yang dikirim balik ke form hanya username, tidak pernah password.
+  const values = { username: input.username };
 
-  const status = limiter.check();
-  if (status.blocked) {
-    const minutes = Math.ceil(status.retryAfterMs / 60_000);
-    return { error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${minutes} menit.` };
-  }
+  const parsed = LoginSchema.safeParse(input);
+  if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const hash = process.env.AUTH_PASSWORD_HASH;
-  if (!hash) throw new Error("AUTH_PASSWORD_HASH belum diisi. Jalankan `npm run auth:setup`.");
+  const result = await checkLogin(parsed.data, loginLimiter);
+  if (!result.ok) return { message: result.error, values };
 
-  if (!(await verifyPassword(parsed.data.password, hash))) {
-    limiter.recordFailure();
-    return { error: "Password salah." };
-  }
+  await startSession(result.userId);
+  // replace: halaman login tidak tersisa di riwayat browser, jadi tombol
+  // Kembali tidak membukanya lagi.
+  redirect("/", RedirectType.replace);
+}
 
-  limiter.reset();
-  await startSession();
-  redirect("/");
+/** Buat user demo sementara, lalu langsung masuk sebagai user itu. */
+export async function startDemo(): Promise<FormState> {
+  const demo = await createDemo(demoLimiter);
+  if (!demo.ok) return { message: demo.error };
+
+  await startSession(demo.userId, demo.expiresAt);
+  redirect("/", RedirectType.replace);
 }
 
 export async function logout(): Promise<void> {

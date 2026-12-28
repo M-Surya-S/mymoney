@@ -34,8 +34,8 @@ export default function PosPage() {
 }
 
 async function CategoryList() {
-  await requireAuth();
-  const rows = await listCategories();
+  const user = await requireAuth();
+  const rows = await listCategories(user.id);
   const archived = rows.filter((c) => c.archivedAt);
 
   if (rows.length === 0) {

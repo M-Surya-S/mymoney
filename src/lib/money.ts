@@ -2,7 +2,7 @@
 
 const thousands = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 
-/** "Rp1.500.000", "-Rp282.000" */
+/** "Rp1.500.000", "-Rp360.000" */
 export function formatRupiah(amount: number): string {
   const formatted = `Rp${thousands.format(Math.abs(amount))}`;
   return amount < 0 ? `-${formatted}` : formatted;
