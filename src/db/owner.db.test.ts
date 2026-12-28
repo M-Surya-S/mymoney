@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { users, type UserId } from "@/db/schema";
 import { createTestUser, resetDb } from "@/test/db";
-import { getOwnerId } from "./owner";
+import { getOwnerId, setOwnerLogin } from "./owner";
 
 const BESOK = new Date(Date.now() + 86_400_000);
 
@@ -22,6 +22,19 @@ describe("getOwnerId", () => {
     await db.delete(users);
     await expect(getOwnerId(db)).rejects.toThrow("User pemilik tidak ditemukan di tabel users.");
   });
+});
+
+it("setOwnerLogin mengganti username dan password pemilik saja", async () => {
+  await createTestUser("teman");
+  await setOwnerLogin(db, { username: "surya", passwordHash: "hash-baru" });
+  const rows = await db
+    .select({ username: users.username, hash: users.passwordHash })
+    .from(users)
+    .orderBy(users.id);
+  expect(rows).toEqual([
+    { username: "surya", hash: "hash-baru" },
+    { username: "teman", hash: null },
+  ]);
 });
 
 it("username tidak boleh kembar", async () => {

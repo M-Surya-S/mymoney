@@ -1,42 +1,31 @@
 "use server";
 
-import { redirect } from "next/navigation";
-import * as z from "zod";
+import { RedirectType, redirect } from "next/navigation";
 import { endSession, startSession } from "@/lib/auth";
+import { readForm, validationErrorState, type FormState } from "@/lib/form-state";
+import { checkLogin } from "@/lib/login";
 import { LoginRateLimiter } from "@/lib/login-rate-limiter";
-import { verifyPassword } from "@/lib/password";
-
-export type LoginState = { error?: string };
-
-const LoginSchema = z.object({
-  password: z.string().min(1, { error: "Password wajib diisi." }),
-});
+import { LoginSchema } from "@/lib/validation/login";
 
 // Disimpan di globalThis supaya hitungan tidak ter-reset saat hot reload.
-const globalForLimiter = globalThis as unknown as { loginLimiter?: LoginRateLimiter };
-const limiter = (globalForLimiter.loginLimiter ??= new LoginRateLimiter());
+const globalForLimiter = globalThis as unknown as { loginAttempts?: LoginRateLimiter };
+const limiter = (globalForLimiter.loginAttempts ??= new LoginRateLimiter());
 
-export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const parsed = LoginSchema.safeParse({ password: formData.get("password") ?? "" });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const input = readForm(formData, ["username", "password"]);
+  // Yang dikirim balik ke form hanya username, tidak pernah password.
+  const values = { username: input.username };
 
-  const status = limiter.check();
-  if (status.blocked) {
-    const minutes = Math.ceil(status.retryAfterMs / 60_000);
-    return { error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${minutes} menit.` };
-  }
+  const parsed = LoginSchema.safeParse(input);
+  if (!parsed.success) return validationErrorState(parsed.error, values);
 
-  const hash = process.env.AUTH_PASSWORD_HASH;
-  if (!hash) throw new Error("AUTH_PASSWORD_HASH belum diisi. Jalankan `npm run auth:setup`.");
+  const result = await checkLogin(parsed.data, limiter);
+  if (!result.ok) return { message: result.error, values };
 
-  if (!(await verifyPassword(parsed.data.password, hash))) {
-    limiter.recordFailure();
-    return { error: "Password salah." };
-  }
-
-  limiter.reset();
-  await startSession();
-  redirect("/");
+  await startSession(result.userId);
+  // replace: halaman login tidak tersisa di riwayat browser, jadi tombol
+  // Kembali tidak membukanya lagi.
+  redirect("/", RedirectType.replace);
 }
 
 export async function logout(): Promise<void> {

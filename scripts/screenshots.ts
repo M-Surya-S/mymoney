@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { SESSION_COOKIE, createSessionToken } from "../src/lib/session-token";
+import { DEMO_LOGIN } from "./demo-login";
 
 const CHROME_PATH = process.env.CHROME_PATH;
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3100";
@@ -73,8 +73,6 @@ function connect(url: string) {
 
 async function main() {
   if (!CHROME_PATH) throw new Error("Isi CHROME_PATH dengan lokasi chrome.exe/chromium.");
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET belum diisi di .env.local.");
 
   // Profil Chrome sementara, dihapus setelah selesai.
   const profile = mkdtempSync(path.join(tmpdir(), "mymoney-shots-"));
@@ -105,14 +103,25 @@ async function main() {
     const cdp = connect(targets[0].webSocketDebuggerUrl);
     await cdp.ready;
     await cdp.send("Page.enable");
-    await cdp.send("Network.enable");
-    // Login dengan cookie sesi yang dibuat langsung dari SESSION_SECRET.
-    await cdp.send("Network.setCookie", {
-      name: SESSION_COOKIE,
-      value: createSessionToken(secret).token,
-      url: BASE_URL,
-      httpOnly: true,
+
+    // Login lewat form dengan akun database demo. Kalau server ternyata memakai
+    // database asli, login ini gagal dan data asli tidak ikut terpotret.
+    await cdp.send("Page.navigate", { url: `${BASE_URL}/login` });
+    await sleep(2500);
+    await cdp.send("Runtime.evaluate", {
+      expression: `
+        document.querySelector("#username").value = ${JSON.stringify(DEMO_LOGIN.username)};
+        document.querySelector("#password").value = ${JSON.stringify(DEMO_LOGIN.password)};
+        document.querySelector("form").requestSubmit();
+      `,
     });
+    await sleep(4000);
+    const { result } = await cdp.send<{ result: { value: string } }>("Runtime.evaluate", {
+      expression: "location.pathname",
+    });
+    if (result.value !== "/") {
+      throw new Error("Login demo gagal. Pastikan server memakai database dari `npm run db:demo`.");
+    }
 
     mkdirSync(OUT_DIR, { recursive: true });
     for (const shot of SHOTS) {

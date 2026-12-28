@@ -1,6 +1,6 @@
 # Rencana tahap 9: multi-user dan mode demo
 
-Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a, 9b.
+Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a, 9b, 9c.
 
 ## Tujuan
 
@@ -126,12 +126,13 @@ Hasil query user tidak boleh disimpan dengan `"use cache"`. Sekarang belum ada y
 
 - Cookie sesi menyimpan id user: `v2.<userId>.<kedaluwarsa>.<tanda tangan>`. Sesi pemilik tetap 30 hari, sesi demo 12 jam.
 - `requireAuth()` mencari user di database dan mengembalikan id serta status demonya. Halaman dan Server Action meneruskan id itu ke service.
-- Kalau cookie sah tetapi user-nya sudah tidak ada, misalnya setelah database dipulihkan, pengunjung diarahkan ke `/login?sesi=habis` dan `proxy.ts` menghapus cookie-nya. Tanpa ini, `/` dan `/login` saling mengalihkan tanpa henti.
+- Kalau cookie sah tetapi user-nya sudah tidak ada, misalnya setelah database dipulihkan, pengunjung diarahkan ke `/login?sesi=habis`, dan `proxy.ts` selalu membuka alamat itu. Tanpa ini, `/` dan `/login` saling mengalihkan tanpa henti. Cookie-nya tidak dihapus di sana, karena menekan tombol Kembali ke alamat itu setelah login ulang akan mengeluarkan user lagi.
+- `proxy.ts` meneruskan semua POST (Server Action). Kalau dialihkan, browser menampilkan halaman error saat form dikirim setelah sesi habis. `requireAuth()` di setiap action yang mengarahkan ke halaman login.
 - Username berisi 3–30 huruf, angka, titik, garis bawah, atau strip, dan tidak boleh diawali `demo-`. `SESSION_SECRET` tetap di env.
 - Username atau password yang salah menghasilkan pesan yang sama: "Username atau password salah."
 - Batas gagal dihitung per id user, bukan per teks yang diketik, karena MySQL menganggap `Nama` dan `nama` sama.
 - Username yang tidak ada langsung ditolak tanpa menghitung hash. Satu pemeriksaan password memakai sekitar 128 MB memori, jadi menghitungnya untuk setiap nama acak membuat server mudah dilumpuhkan.
-- Setelah ganti user di tab yang sama, data dan isian form user sebelumnya tidak boleh tersisa. Next.js menyimpan sampai tiga halaman terakhir beserta isi form-nya, jadi cache router dibuang dan form Catat dibuat ulang per user.
+- Setelah ganti user di tab yang sama, data dan isian form user sebelumnya tidak boleh tersisa. Next.js menyimpan sampai tiga halaman terakhir beserta isi form-nya. Karena itu halaman login dan halaman aplikasi memakai root layout terpisah, sehingga browser memuat ulang halaman setiap kali user masuk atau keluar. Form Catat juga dibuat ulang per user, untuk user yang berganti lewat tab lain.
 
 ## Alur "Coba demo"
 

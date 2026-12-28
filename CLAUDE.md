@@ -23,7 +23,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 - **Tabungan bukan pos.** Menabung = transfer ke SeaBank.
 - **Pos Nongkrong digabung ke Harian.**
 - **Mutasi data memakai Server Actions.** Tidak ada REST API terpisah di versi 1.
-- **Login:** satu password (hash di env) + session cookie httpOnly bertanda tangan, berlaku 30 hari. Tanpa Auth.js.
+- **Login:** username dan password (hash scrypt di tabel `users`, diisi lewat `npm run auth:setup`) + session cookie httpOnly bertanda tangan yang berisi id user, berlaku 30 hari. Tanpa Auth.js dan tanpa pendaftaran.
 
 ## Rencana tahap versi 1
 
@@ -55,7 +55,7 @@ Desain lengkap ada di `docs/MULTI-USER.md`.
 
 - 9a. Tabel `users` dan `user_id` di semua data, beserta migrasi data lama. (selesai)
 - 9b. Semua query disaring per user, dengan tes isolasi. (selesai)
-- 9c. Login dengan username dan password dari database.
+- 9c. Login dengan username dan password dari database. (selesai)
 - 9d. Mode demo: tombol "Coba demo", data contoh, dan pembersihan otomatis setelah 12 jam.
 - 9e. Dokumentasi dan pembaruan server, lalu dibuka untuk umum.
 
@@ -73,14 +73,16 @@ Sistem amplop, target tabungan, mode driver Maxim, PWA/offline, koneksi bank. Ja
 - `npm run db:generate`: buat file migrasi baru di `drizzle/` dari `src/db/schema.ts`
 - `npm run db:migrate`: jalankan migrasi ke database
 - `npm run db:seed`: isi data awal (akun, pos, preset); aman dijalankan berulang
-- `npm run db:demo`: buat ulang database `mymoney_demo` berisi data fiktif (untuk screenshot/demo, bukan data asli)
+- `npm run db:demo`: buat ulang database `mymoney_demo` berisi data fiktif (untuk screenshot/demo, bukan data asli); login-nya ada di `scripts/demo-login.ts`
 - `npm run screenshots`: screenshot README ke `docs/screenshots/` lewat Chrome headless (butuh `CHROME_PATH` dan server yang memakai DB demo)
 - `npm run db:studio`: Drizzle Studio untuk melihat isi database
-- `npm run auth:setup`: buat `AUTH_PASSWORD_HASH` dan `SESSION_SECRET` untuk `.env.local`
+- `npm run auth:setup`: simpan username dan password pemilik ke database (setelah `db:migrate`), dan buat `SESSION_SECRET` untuk `.env.local` kalau belum ada
 - `npm test`: Vitest sekali jalan; `npm run test:watch` untuk mode watch. Ada dua project: `unit` (`*.test.ts`) dan `db` (`*.db.test.ts`, butuh `npm run db:up`, memakai database terpisah `mymoney_test` yang dibuat dan dimigrasi otomatis)
 
 Env dibaca dari `.env.local` (salin dari `.env.example`). Skema DB diubah lewat `schema.ts` + `db:generate`, jangan edit tabel langsung.
 
 Struktur: logika data di `src/lib/services/*` (tanpa urusan HTTP, dites langsung ke DB), validasi Zod di `src/lib/validation/*`, Server Action tipis di `src/app/actions/*` (auth, validasi, panggil service, `revalidatePath`, `redirect`). Dengan `cacheComponents`, komponen yang membaca DB atau cookie harus di dalam `<Suspense>`.
 
-Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie. Setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts`. Fungsi itu mengembalikan user yang login. Route Handler memakai `getCurrentUser()` dan menjawab 401 kalau hasilnya `null`. Setiap fungsi service yang memakai database menerima `user.id` sebagai parameter pertama dan menyaring semua query-nya dengan `eq(<tabel>.userId, userId)`. Fungsi service baru didaftarkan di `src/lib/services/isolation.db.test.ts`; tes itu gagal kalau ada yang terlewat. Hasil query data user tidak boleh disimpan dengan `"use cache"`, karena bisa tampil ke user lain.
+Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie, dan meneruskan semua POST tanpa memeriksanya. Karena itu setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts` paling awal; `src/app/actions/actions.test.ts` gagal kalau ada yang terlewat, atau kalau action ditulis di luar folder itu maupun tanpa `export async function`. Fungsi itu mengembalikan user yang login. Route Handler memakai `getCurrentUser()` dan menjawab 401 kalau hasilnya `null`. Setiap fungsi service yang memakai database menerima `user.id` sebagai parameter pertama dan menyaring semua query-nya dengan `eq(<tabel>.userId, userId)`. Fungsi service baru didaftarkan di `src/lib/services/isolation.db.test.ts`; tes itu gagal kalau ada yang terlewat. Hasil query data user tidak boleh disimpan dengan `"use cache"`, karena bisa tampil ke user lain.
+
+Root layout ada dua, `src/app/(app)/layout.tsx` dan `src/app/(login)/layout.tsx`, dengan isi bersama di `src/components/root-document.tsx`. Jangan digabung: berpindah di antara keduanya memuat ulang halaman, sehingga data dan isian user sebelumnya hilang dari browser.

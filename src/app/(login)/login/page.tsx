@@ -15,7 +15,7 @@ export default function LoginPage() {
               <Logo />
             </h1>
           </CardTitle>
-          <CardDescription>Masukkan password untuk melanjutkan.</CardDescription>
+          <CardDescription>Masukkan username dan password.</CardDescription>
         </CardHeader>
         <CardContent>
           <LoginForm />

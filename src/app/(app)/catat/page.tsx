@@ -30,9 +30,12 @@ async function CatatForm() {
   ]);
 
   // Hanya data yang dibutuhkan form yang dikirim ke Client Component,
-  // dan akun/pos yang diarsipkan tidak ditampilkan.
+  // dan akun/pos yang diarsipkan tidak ditampilkan. `key` membuat React memasang
+  // ulang form kalau user-nya berganti lewat tab lain, jadi isian user
+  // sebelumnya tidak terbawa.
   return (
     <CatatForms
+      key={user.id}
       accounts={accounts
         .filter((a) => !a.archivedAt)
         .map(({ id, name, type }) => ({ id, name, type }))}

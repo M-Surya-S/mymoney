@@ -6,12 +6,22 @@
 //
 // Database demo dihapus dan dibuat ulang setiap kali script ini dijalankan.
 import "../src/db/load-env";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import mysql from "mysql2/promise";
-import { getOwnerId } from "../src/db/owner";
-import { ADMIN_FEE_SLUG, accounts, categories, presets, transactions } from "../src/db/schema";
+import { getOwnerId, setOwnerLogin } from "../src/db/owner";
+import {
+  ADMIN_FEE_SLUG,
+  accounts,
+  categories,
+  presets,
+  transactions,
+  users,
+} from "../src/db/schema";
 import { addMonths, todayInWITA } from "../src/lib/date";
+import { hashPassword } from "../src/lib/password";
+import { DEMO_LOGIN } from "./demo-login";
 
 const DEMO_DATABASE = "mymoney_demo";
 
@@ -44,7 +54,17 @@ async function main() {
   try {
     const db = drizzle({ client: connection });
     await migrate(db, { migrationsFolder: "./drizzle" });
+
+    // Cookie sesi hanya berisi id user, dan SESSION_SECRET database demo sama
+    // dengan aplikasi asli. Kalau id pemiliknya juga sama (1), login demo yang
+    // password-nya tertulis di README ikut membuka data asli. Karena itu id di
+    // sini dibuat sangat besar, sehingga tidak ada di database asli.
+    await db.update(users).set({ id: sql`${users.id} + 1000000000` });
     const userId = await getOwnerId(db);
+    await setOwnerLogin(db, {
+      username: DEMO_LOGIN.username,
+      passwordHash: await hashPassword(DEMO_LOGIN.password),
+    });
 
     const openingDate = day(lastMonth, 1);
     const accountIds: Record<string, number> = {};
@@ -166,6 +186,7 @@ async function main() {
   }
 
   console.log(`Database demo "${DEMO_DATABASE}" siap (data fiktif, bulan ${lastMonth} dan ${thisMonth}).`);
+  console.log(`Login: ${DEMO_LOGIN.username} / ${DEMO_LOGIN.password}`);
 }
 
 main().catch((err) => {

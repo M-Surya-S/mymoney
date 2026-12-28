@@ -1,16 +1,16 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
-import { getOwnerId } from "@/db/owner";
-import type { UserId } from "@/db/schema";
+import { users, type UserId } from "@/db/schema";
 import {
   SESSION_COOKIE,
   createSessionToken,
   getSessionSecret,
-  verifySessionToken,
+  readSessionToken,
 } from "./session-token";
 
 // Data Access Layer untuk auth. proxy.ts hanya pemeriksaan awal; setiap
@@ -29,27 +29,36 @@ export type CurrentUser = { id: UserId; isDemo: boolean };
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  // verifySessionToken membaca Date.now() untuk cek kedaluwarsa. Dengan
+  // readSessionToken membaca Date.now() untuk cek kedaluwarsa. Dengan
   // partialPrefetching, Next.js bisa prerender halaman dengan cookie sudah
   // tersedia, jadi waktu harus ditandai "dibaca saat request" lewat io():
   // menunda saat prerender, langsung selesai saat request sungguhan.
   await io();
-  if (!verifySessionToken(token, getSessionSecret())) return null;
+  const userId = readSessionToken(token, getSessionSecret());
+  if (userId === null) return null;
 
-  // Cookie sesi belum menyimpan siapa yang login (baru di tahap 9c). Selama
-  // login masih satu password, yang login pasti pemilik.
-  return { id: await getOwnerId(db), isDemo: false };
+  // Cookie yang sah belum cukup: user-nya bisa saja sudah dihapus.
+  const [user] = await db
+    .select({ id: users.id, demoExpiresAt: users.demoExpiresAt })
+    .from(users)
+    .where(eq(users.id, userId));
+  return user ? { id: user.id, isDemo: user.demoExpiresAt !== null } : null;
 });
 
-/** Pastikan sudah login, lalu kembalikan user-nya. Belum login: pindah ke /login. */
+/**
+ * Pastikan sudah login, lalu kembalikan user-nya. Kalau tidak, pindah ke halaman
+ * login. `?sesi=habis` membuat proxy.ts membuka halaman itu walaupun cookie-nya
+ * masih sah, misalnya milik user yang sudah dihapus. Tanpa itu, "/" dan "/login"
+ * saling mengalihkan tanpa henti.
+ */
 export async function requireAuth(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?sesi=habis");
   return user;
 }
 
-export async function startSession(): Promise<void> {
-  const { token, expiresAt } = createSessionToken(getSessionSecret());
+export async function startSession(userId: UserId): Promise<void> {
+  const { token, expiresAt } = createSessionToken(userId, getSessionSecret());
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true, // tidak bisa dibaca JavaScript di browser
     // Cookie Secure hanya terkirim lewat HTTPS. Diatur ulang saat fase deploy.

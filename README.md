@@ -73,13 +73,15 @@ npm run db:up
 
 # 3. Siapkan environment
 cp .env.example .env.local
-npm run auth:setup          # buat password login; salin hasilnya ke .env.local
 
 # 4. Buat tabel dan isi data awal (akun, pos, tombol cepat)
 npm run db:migrate
 npm run db:seed
 
-# 5. Jalankan
+# 5. Buat username dan password login; salin SESSION_SECRET-nya ke .env.local
+npm run auth:setup
+
+# 6. Jalankan
 npm run dev                 # http://localhost:3000
 ```
 
@@ -90,6 +92,8 @@ arahkan aplikasi ke sana:
 npm run db:demo
 DATABASE_URL=mysql://root@127.0.0.1:3306/mymoney_demo npm run dev
 ```
+
+Login database demo: username `pemilik`, password `password-demo`.
 
 ## Perintah
 
@@ -105,7 +109,7 @@ DATABASE_URL=mysql://root@127.0.0.1:3306/mymoney_demo npm run dev
 | `npm run db:seed` | Isi data awal (aman dijalankan berulang) |
 | `npm run db:demo` | Buat ulang database `mymoney_demo` berisi data fiktif |
 | `npm run db:studio` | Drizzle Studio untuk melihat isi database |
-| `npm run auth:setup` | Buat `AUTH_PASSWORD_HASH` dan `SESSION_SECRET` |
+| `npm run auth:setup` | Simpan username dan password ke database, dan buat `SESSION_SECRET` kalau belum ada |
 | `npm run screenshots` | Ambil ulang screenshot README (lihat komentar di `scripts/screenshots.ts`) |
 
 Tes database memakai database terpisah, `mymoney_test`, yang dibuat dan dimigrasi
@@ -126,9 +130,9 @@ docker exec mymoney-mysql mysqldump -uroot --single-transaction mymoney > backup
 src/
   app/
     (app)/          halaman setelah login: dasbor, catat, riwayat, pengaturan
+    (login)/        halaman login, dengan root layout sendiri
     actions/        Server Actions (mutasi data)
     ekspor/         Route Handler unduh CSV
-    login/          halaman login
   components/       komponen UI bersama
   db/               skema Drizzle, koneksi, seed
   lib/

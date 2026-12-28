@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
+import "@/app/globals.css";
+
+// Isi root layout. Dipakai bersama oleh (app)/layout.tsx dan (login)/layout.tsx;
+// alasan root layout-nya dua ada di (login)/layout.tsx.
 
 const geistSans = Geist({
   // globals.css memakai --font-sans sebagai font utama (konvensi shadcn).
@@ -24,7 +27,7 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="id"
