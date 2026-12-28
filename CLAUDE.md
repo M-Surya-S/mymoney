@@ -23,7 +23,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 - **Tabungan bukan pos.** Menabung = transfer ke SeaBank.
 - **Pos Nongkrong digabung ke Harian.**
 - **Mutasi data memakai Server Actions.** Tidak ada REST API terpisah di versi 1.
-- **Login:** username dan password (hash scrypt di tabel `users`, diisi lewat `npm run auth:setup`) + session cookie httpOnly bertanda tangan yang berisi id user, berlaku 30 hari. Tanpa Auth.js dan tanpa pendaftaran.
+- **Login:** username dan password (hash scrypt di tabel `users`, diisi lewat `npm run auth:setup`) + session cookie httpOnly bertanda tangan yang berisi id user, berlaku 30 hari (demo 12 jam). Tanpa Auth.js dan tanpa pendaftaran.
 
 ## Rencana tahap versi 1
 
@@ -56,7 +56,7 @@ Desain lengkap ada di `docs/MULTI-USER.md`.
 - 9a. Tabel `users` dan `user_id` di semua data, beserta migrasi data lama. (selesai)
 - 9b. Semua query disaring per user, dengan tes isolasi. (selesai)
 - 9c. Login dengan username dan password dari database. (selesai)
-- 9d. Mode demo: tombol "Coba demo", data contoh, dan pembersihan otomatis setelah 12 jam.
+- 9d. Mode demo: tombol "Coba demo", data contoh, dan pembersihan otomatis setelah 12 jam. (selesai)
 - 9e. Dokumentasi dan pembaruan server, lalu dibuka untuk umum.
 
 ## Di luar lingkup versi 1
@@ -83,6 +83,8 @@ Env dibaca dari `.env.local` (salin dari `.env.example`). Skema DB diubah lewat 
 
 Struktur: logika data di `src/lib/services/*` (tanpa urusan HTTP, dites langsung ke DB), validasi Zod di `src/lib/validation/*`, Server Action tipis di `src/app/actions/*` (auth, validasi, panggil service, `revalidatePath`, `redirect`). Dengan `cacheComponents`, komponen yang membaca DB atau cookie harus di dalam `<Suspense>`.
 
-Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie, dan meneruskan semua POST tanpa memeriksanya. Karena itu setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts` paling awal; `src/app/actions/actions.test.ts` gagal kalau ada yang terlewat, atau kalau action ditulis di luar folder itu maupun tanpa `export async function`. Fungsi itu mengembalikan user yang login. Route Handler memakai `getCurrentUser()` dan menjawab 401 kalau hasilnya `null`. Setiap fungsi service yang memakai database menerima `user.id` sebagai parameter pertama dan menyaring semua query-nya dengan `eq(<tabel>.userId, userId)`. Fungsi service baru didaftarkan di `src/lib/services/isolation.db.test.ts`; tes itu gagal kalau ada yang terlewat. Hasil query data user tidak boleh disimpan dengan `"use cache"`, karena bisa tampil ke user lain.
+Auth: `src/proxy.ts` hanya pemeriksaan awal dari cookie, dan meneruskan semua POST tanpa memeriksanya. Karena itu setiap Server Action yang membaca atau mengubah data wajib memanggil `requireAuth()` dari `src/lib/auth.ts` paling awal (kecuali `login`, `startDemo`, dan `logout` di `auth.ts`); `src/app/actions/actions.test.ts` gagal kalau ada yang terlewat, atau kalau action ditulis di luar folder itu maupun tanpa `export async function`. Fungsi itu mengembalikan user yang login. Route Handler memakai `getCurrentUser()` dan menjawab 401 kalau hasilnya `null`. Setiap fungsi service yang memakai database menerima `user.id` sebagai parameter pertama dan menyaring semua query-nya dengan `eq(<tabel>.userId, userId)`. Fungsi service baru didaftarkan di `src/lib/services/isolation.db.test.ts`; tes itu gagal kalau ada yang terlewat. Hasil query data user tidak boleh disimpan dengan `"use cache"`, karena bisa tampil ke user lain.
+
+Demo: setiap klik "Coba demo" membuat user sementara (`demo_expires_at` terisi) beserta data contoh dari `src/db/demo-data.ts`. Fungsi service yang menambah baris wajib memanggil `demoLimitError()` dari `src/lib/demo-limit.ts` sebagai query pertama di dalam `db.transaction`-nya. `deleteExpiredDemos()` di `src/lib/demo.ts`, yang dijalankan `src/instrumentation.ts` setiap 10 menit, adalah satu-satunya fungsi yang menghapus data lintas user. Tabel baru dengan `user_id` harus ditambahkan ke sana, dan tesnya gagal kalau terlewat.
 
 Root layout ada dua, `src/app/(app)/layout.tsx` dan `src/app/(login)/layout.tsx`, dengan isi bersama di `src/components/root-document.tsx`. Jangan digabung: berpindah di antara keduanya memuat ulang halaman, sehingga data dan isian user sebelumnya hilang dari browser.

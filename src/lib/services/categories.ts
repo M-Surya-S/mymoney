@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, eq, isNull, max } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, presets, transactions, type UserId } from "@/db/schema";
+import { demoLimitError } from "@/lib/demo-limit";
 import type { CategoryCreateInput, CategoryUpdateInput } from "@/lib/validation/category";
 import { isDuplicateKeyError, type ServiceResult } from "./result";
 
@@ -33,15 +34,20 @@ export async function createCategory(
   input: CategoryCreateInput,
 ): Promise<ServiceResult> {
   try {
-    const [{ last }] = await db
-      .select({ last: max(categories.sortOrder) })
-      .from(categories)
-      .where(eq(categories.userId, userId));
-    const [{ id }] = await db
-      .insert(categories)
-      .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
-      .$returningId();
-    return { ok: true, id };
+    return await db.transaction(async (tx): Promise<ServiceResult> => {
+      const full = await demoLimitError(tx, userId, "categories");
+      if (full) return full;
+
+      const [{ last }] = await tx
+        .select({ last: max(categories.sortOrder) })
+        .from(categories)
+        .where(eq(categories.userId, userId));
+      const [{ id }] = await tx
+        .insert(categories)
+        .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
+        .$returningId();
+      return { ok: true, id };
+    });
   } catch (err) {
     if (isDuplicateKeyError(err)) return DUPLICATE_NAME;
     throw err;

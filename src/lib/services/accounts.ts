@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, eq, max, or } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, presets, transactions, type UserId } from "@/db/schema";
+import { demoLimitError } from "@/lib/demo-limit";
 import type { AccountInput } from "@/lib/validation/account";
 import { isDuplicateKeyError, type ServiceResult } from "./result";
 
@@ -49,15 +50,20 @@ export async function getAccountUsage(userId: UserId, id: number) {
 
 export async function createAccount(userId: UserId, input: AccountInput): Promise<ServiceResult> {
   try {
-    const [{ last }] = await db
-      .select({ last: max(accounts.sortOrder) })
-      .from(accounts)
-      .where(eq(accounts.userId, userId));
-    const [{ id }] = await db
-      .insert(accounts)
-      .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
-      .$returningId();
-    return { ok: true, id };
+    return await db.transaction(async (tx): Promise<ServiceResult> => {
+      const full = await demoLimitError(tx, userId, "accounts");
+      if (full) return full;
+
+      const [{ last }] = await tx
+        .select({ last: max(accounts.sortOrder) })
+        .from(accounts)
+        .where(eq(accounts.userId, userId));
+      const [{ id }] = await tx
+        .insert(accounts)
+        .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
+        .$returningId();
+      return { ok: true, id };
+    });
   } catch (err) {
     if (isDuplicateKeyError(err)) return DUPLICATE_NAME;
     throw err;

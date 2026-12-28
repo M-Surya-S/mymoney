@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 // proxy.ts meneruskan semua Server Action tanpa memeriksa sesi, jadi setiap
 // action wajib memanggil requireAuth() paling awal. Yang dikecualikan hanya
-// login dan logout di auth.ts, yang memang bisa dipanggil tanpa sesi.
+// login, startDemo, dan logout di auth.ts, yang memang bisa dipanggil tanpa sesi.
 const SOURCES = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "!/src/**/*.test.ts"], {
   query: "?raw",
   import: "default",
@@ -32,9 +32,9 @@ describe("tidak ada action yang luput dari tes di atas", () => {
     expect(others).toBeNull();
   });
 
-  it("auth.ts hanya berisi login dan logout", () => {
+  it("auth.ts hanya berisi login, startDemo, dan logout", () => {
     const names = actionsIn(SOURCES["/src/app/actions/auth.ts"]).map(([name]) => name);
-    expect(names).toEqual(["login", "logout"]);
+    expect(names).toEqual(["login", "startDemo", "logout"]);
   });
 
   it('"use server" hanya dipakai di src/app/actions', () => {

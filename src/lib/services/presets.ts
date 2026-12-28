@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, categories, presets, type Preset, type UserId } from "@/db/schema";
+import { demoLimitError } from "@/lib/demo-limit";
 import type { PresetInput } from "@/lib/validation/preset";
 import { isDuplicateKeyError, type ServiceResult } from "./result";
 
@@ -106,15 +107,20 @@ export async function createPreset(userId: UserId, input: PresetInput): Promise<
   const error = await validate(userId, input);
   if (error) return error;
   try {
-    const [{ last }] = await db
-      .select({ last: max(presets.sortOrder) })
-      .from(presets)
-      .where(eq(presets.userId, userId));
-    const [{ id }] = await db
-      .insert(presets)
-      .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
-      .$returningId();
-    return { ok: true, id };
+    return await db.transaction(async (tx): Promise<ServiceResult> => {
+      const full = await demoLimitError(tx, userId, "presets");
+      if (full) return full;
+
+      const [{ last }] = await tx
+        .select({ last: max(presets.sortOrder) })
+        .from(presets)
+        .where(eq(presets.userId, userId));
+      const [{ id }] = await tx
+        .insert(presets)
+        .values({ ...input, userId, sortOrder: (last ?? 0) + 1 })
+        .$returningId();
+      return { ok: true, id };
+    });
   } catch (err) {
     if (isDuplicateKeyError(err)) return DUPLICATE_NAME;
     throw err;

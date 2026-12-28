@@ -5,7 +5,7 @@ import { SESSION_COOKIE, createSessionToken } from "@/lib/session-token";
 import { proxy } from "./proxy";
 
 const SECRET = "s".repeat(40);
-const TOKEN = createSessionToken(7 as UserId, SECRET).token;
+const TOKEN = createSessionToken(7 as UserId, SECRET, new Date(Date.now() + 60_000));
 const DITERUSKAN = { tujuan: null, setCookie: null };
 
 beforeEach(() => {

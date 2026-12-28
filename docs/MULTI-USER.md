@@ -1,6 +1,6 @@
 # Rencana tahap 9: multi-user dan mode demo
 
-Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a, 9b, 9c.
+Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a, 9b, 9c, 9d.
 
 ## Tujuan
 
@@ -142,8 +142,14 @@ Hasil query user tidak boleh disimpan dengan `"use cache"`. Sekarang belum ada y
 
 Catatan:
 
+- Cookie demo dan `demo_expires_at` habis pada detik yang sama. Demo yang waktunya sudah habis langsung ditolak, walaupun datanya baru dihapus pada jadwal pembersihan berikutnya.
+- Kuota 100 demo per jam dihitung di memori, sama seperti batas login, jadi mulai dari nol saat server dinyalakan ulang.
 - Data contoh dipindahkan dari `scripts/demo-db.ts` ke modul yang dipakai bersama oleh tombol demo dan `npm run db:demo`. Tanggalnya mengikuti bulan berjalan, dan sisa paylater-nya diganti.
-- Kalau batas isi demo tercapai, form menampilkan "Batas data demo tercapai. Hapus sebagian untuk menambah lagi."
+- Kalau batas isi demo tercapai, form menampilkan "Batas data demo tercapai. Hapus sebagian untuk menambah lagi." Data contoh ikut dihitung, dan transfer dengan biaya admin dihitung dua transaksi karena disimpan sebagai dua baris.
+- Batas isi diperiksa sambil mengunci baris user, di dalam database transaction yang menyimpan datanya. Permintaan serentak mengantre, jadi tidak bisa melewati batas bersama-sama. Kunci itu harus menjadi query pertama: dalam pengujian, satu `SELECT` biasa sebelumnya membuat MySQL menghitung dari data lama, dan 8 dari 8 permintaan lolos padahal sisanya 2.
+- Menekan Keluar tidak langsung menghapus demo. Datanya tidak bisa dibuka lagi, dan terhapus setelah 12 jam.
+- Label demo ada di layout, yang tidak dimuat ulang saat berpindah halaman. Kalau user berganti lewat tab lain, label di tab lama baru menyesuaikan setelah halaman dimuat ulang. Datanya selalu milik user yang baru.
+- Alamat yang tidak ada dan data milik user lain menampilkan halaman "Tidak ditemukan" berbahasa Indonesia.
 
 ## Pembersihan demo
 
@@ -151,8 +157,8 @@ Catatan:
 - User demo dihapus beserta akun, pos, transaksi, dan preset-nya dalam satu database transaction.
 - Syarat "user demo dan sudah kedaluwarsa" ada di dalam query, dan fungsinya tidak menerima id user, jadi tidak bisa diarahkan ke pemilik.
 - Waktu kedaluwarsa dibandingkan dengan jam aplikasi, bukan `NOW()` milik MySQL. Di database development, `NOW()` meleset 8 jam sehingga demo yang masih aktif ikut dianggap kedaluwarsa.
-- Kalau pembersihan gagal, misalnya karena MySQL sedang restart, aplikasi tetap berjalan dan mencoba lagi 10 menit kemudian.
-- MySQL memakai ulang ruang bekas data yang dihapus. Dalam pengujian, 1.200 demo sekaligus dengan data contoh (100 per jam selama 12 jam) memakai sekitar 44 MB. Ukurannya tidak bertambah setelah demo dihapus lalu diisi lagi.
+- Kalau pembersihan gagal, misalnya karena MySQL sedang restart, aplikasi tetap berjalan dan mencoba lagi 10 menit kemudian. Pengecualiannya kalau `DATABASE_URL` kosong: semua halaman menjawab 500, dan log menyebut penyebabnya.
+- MySQL memakai ulang ruang bekas data yang dihapus. Dalam pengujian, 1.200 demo sekaligus dengan data contoh (100 per jam selama 12 jam) memakai sekitar 44 MB. Ukurannya tidak bertambah setelah demo dihapus lalu diisi lagi. Hitungan ini belum termasuk binary log, yang diatur di server (lihat 9e).
 
 ## Sub-tahap
 
@@ -204,6 +210,8 @@ Catatan:
 - README: fitur, keputusan desain, cara menjalankan, dan tautan demo. Screenshot diambil ulang karena angka paylater berubah.
 - `docs/PRD.md` (beserta dokumen utamanya di Claude Docs) dan `CLAUDE.md`: keputusan "satu password", "multi-user di luar lingkup", dan "tidak dibuka langsung ke internet" diperbarui. Bagian "Model data" di PRD juga disesuaikan.
 - Pembaruan server, dengan urutan: backup, uji migrasi di salinan database server, pasang versi baru, login sebagai pemilik dan cocokkan saldo, lalu terakhir buka akses untuk umum. Perintahnya diberikan lewat percakapan, bukan di repo, karena panduan deploy memang tidak disimpan di sini.
+- Binary log MySQL di server disimpan lebih singkat, misalnya 1 hari, atau dimatikan kalau tidak dipakai untuk backup. MySQL 8.4 menyalakannya secara bawaan dan menyimpannya 30 hari. Setiap perubahan data demo ikut tercatat di sana (sekitar 8 KB per demo dan 1 KB per transaksi yang diubah), dan batas isi demo tidak membatasinya.
+- Sisa paylater asli masih tertulis di `docs/PRD.md`, `src/db/seed.ts`, dan beberapa tes. Pemilik memutuskan apakah angkanya diganti sebelum repo ditunjukkan di portofolio. Angka lama tetap ada di riwayat git.
 - Kalau migrasi di server gagal di tengah jalan, database dihapus dan dibuat ulang dulu, baru backup dimuat. Memuat backup di atas database yang setengah jadi menyisakan tabel `users`, sehingga migrasi berikutnya gagal.
 
 **Selesai kalau:** saldo pemilik di server sama seperti sebelum pembaruan, dan demo bisa dibuka dari jaringan lain tanpa login.

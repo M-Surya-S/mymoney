@@ -8,7 +8,6 @@ import type { UserId } from "@/db/schema";
 // Dipakai di proxy.ts dan server, jadi file ini tidak boleh memakai "server-only".
 
 export const SESSION_COOKIE = "mymoney_session";
-export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 const TOKEN_PATTERN = /^(v2\.([1-9]\d*)\.(\d+))\.([\w-]+)$/;
 
@@ -16,10 +15,9 @@ function sign(payload: string, secret: string): string {
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
-export function createSessionToken(userId: UserId, secret: string, now: number = Date.now()) {
-  const expiresAt = new Date(now + SESSION_MAX_AGE_SECONDS * 1000);
+export function createSessionToken(userId: UserId, secret: string, expiresAt: Date): string {
   const payload = `v2.${userId}.${expiresAt.getTime()}`;
-  return { token: `${payload}.${sign(payload, secret)}`, expiresAt };
+  return `${payload}.${sign(payload, secret)}`;
 }
 
 /** Id user di dalam token, atau null kalau tokennya palsu, rusak, atau kedaluwarsa. */

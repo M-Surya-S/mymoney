@@ -17,6 +17,8 @@ import {
 // halaman, Server Action, dan Route Handler yang membaca atau mengubah data
 // memeriksa sendiri siapa yang login.
 
+const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60_000;
+
 export type CurrentUser = { id: UserId; isDemo: boolean };
 
 /**
@@ -42,7 +44,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     .select({ id: users.id, demoExpiresAt: users.demoExpiresAt })
     .from(users)
     .where(eq(users.id, userId));
-  return user ? { id: user.id, isDemo: user.demoExpiresAt !== null } : null;
+  if (!user) return null;
+  if (user.demoExpiresAt === null) return { id: user.id, isDemo: false };
+
+  // Data demo baru dihapus pada jadwal pembersihan berikutnya, jadi demo yang
+  // waktunya habis masih bisa ada di database sampai 10 menit.
+  return user.demoExpiresAt.getTime() > Date.now() ? { id: user.id, isDemo: true } : null;
 });
 
 /**
@@ -57,8 +64,12 @@ export async function requireAuth(): Promise<CurrentUser> {
   return user;
 }
 
-export async function startSession(userId: UserId): Promise<void> {
-  const { token, expiresAt } = createSessionToken(userId, getSessionSecret());
+/** Mulai sesi 30 hari, atau sampai `expiresAt` untuk demo. */
+export async function startSession(
+  userId: UserId,
+  expiresAt: Date = new Date(Date.now() + SESSION_LIFETIME_MS),
+): Promise<void> {
+  const token = createSessionToken(userId, getSessionSecret(), expiresAt);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true, // tidak bisa dibaca JavaScript di browser
     // Cookie Secure hanya terkirim lewat HTTPS. Diatur ulang saat fase deploy.

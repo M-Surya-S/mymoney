@@ -3,8 +3,8 @@ import { db } from "@/db";
 import { users, type UserId } from "@/db/schema";
 import { createTestUser, resetDb } from "@/test/db";
 import { checkLogin } from "./login";
-import { LoginRateLimiter } from "./login-rate-limiter";
 import { hashPassword, verifyPassword } from "./password";
+import { RateLimiter } from "./rate-limiter";
 
 // verifyPassword tetap yang asli; vi.fn hanya menghitung pemanggilannya.
 vi.mock("./password", async (importOriginal) => {
@@ -17,7 +17,7 @@ const WRONG = { ok: false, error: "Username atau password salah." };
 const BLOCKED = { ok: false, error: "Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit." };
 
 let surya: UserId;
-let limiter: LoginRateLimiter;
+let limiter: RateLimiter<UserId>;
 
 beforeEach(async () => {
   await resetDb();
@@ -25,7 +25,7 @@ beforeEach(async () => {
   const passwordHash = await hashPassword(PASSWORD, { N: 2 ** 10 });
   [{ id: surya }] = await db.insert(users).values({ username: "surya", passwordHash }).$returningId();
   await db.insert(users).values({ username: "teman", passwordHash });
-  limiter = new LoginRateLimiter();
+  limiter = new RateLimiter(5, 15 * 60_000);
   vi.mocked(verifyPassword).mockClear();
 });
 

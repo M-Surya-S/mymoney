@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { users, type UserId } from "@/db/schema";
 import { createTestUser, resetDb } from "@/test/db";
-import { getCurrentUser, requireAuth } from "./auth";
+import { getCurrentUser, requireAuth, startSession } from "./auth";
 import { createSessionToken } from "./session-token";
 
 const SECRET = "s".repeat(40);
@@ -12,16 +12,21 @@ let surya: UserId;
 let token: string | undefined;
 
 // Di luar request Next.js tidak ada cookie, jadi cookies() diganti tiruan.
+const setCookie = vi.hoisted(() => vi.fn());
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => (token ? { value: token } : undefined) }),
+  cookies: async () => ({ get: () => (token ? { value: token } : undefined), set: setCookie }),
 }));
 
 beforeEach(async () => {
   vi.stubEnv("SESSION_SECRET", SECRET);
+  setCookie.mockClear();
   await resetDb();
   surya = await createTestUser("surya");
-  token = createSessionToken(surya, SECRET).token;
+  token = createSessionToken(surya, SECRET, new Date(Date.now() + 60_000));
 });
+
+const setDemoExpiry = (ms: number) =>
+  db.update(users).set({ demoExpiresAt: new Date(Date.now() + ms) }).where(eq(users.id, surya));
 
 // redirect() bekerja dengan melempar error yang `digest`-nya memuat alamat tujuan.
 const KE_LOGIN = { digest: expect.stringContaining(";/login?sesi=habis;") };
@@ -40,5 +45,28 @@ describe("getCurrentUser dan requireAuth", () => {
   it("tanpa cookie diarahkan ke login", async () => {
     token = undefined;
     await expect(requireAuth()).rejects.toMatchObject(KE_LOGIN);
+  });
+
+  it("user demo dikenali sebagai demo selama waktunya belum habis", async () => {
+    await setDemoExpiry(60_000);
+    expect(await requireAuth()).toEqual({ id: surya, isDemo: true });
+  });
+
+  it("demo yang waktunya habis ditolak walaupun datanya belum dihapus", async () => {
+    await setDemoExpiry(-1_000);
+    expect(await getCurrentUser()).toBeNull();
+    await expect(requireAuth()).rejects.toMatchObject(KE_LOGIN);
+  });
+});
+
+describe("startSession", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("berlaku 30 hari, atau sampai waktu yang diminta", async () => {
+    vi.useFakeTimers({ now: 0, toFake: ["Date"] });
+    await startSession(surya);
+    await startSession(surya, new Date(5_000));
+    const expires = setCookie.mock.calls.map(([, , options]) => options.expires.getTime());
+    expect(expires).toEqual([30 * 86_400_000, 5_000]);
   });
 });

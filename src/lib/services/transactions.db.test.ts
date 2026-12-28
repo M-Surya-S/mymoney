@@ -419,6 +419,22 @@ describe("updateTransfer", () => {
     expect(await db.select().from(transactions)).toHaveLength(1);
   });
 
+  it("diubah dari dua tab bersamaan: hasilnya salah satu isian, bukan campuran", async () => {
+    for (let i = 0; i < 20; i++) {
+      const id = await create(2_500);
+      await Promise.all([
+        updateTransfer(userId, id, { ...transfer(0), amount: 100_000 }, { today: TODAY }),
+        updateTransfer(userId, id, { ...transfer(999), amount: 200_000 }, { today: TODAY }),
+      ]);
+      const [tf] = await db.select().from(transactions).where(eq(transactions.id, id));
+      const hasil = { amount: tf.amount, fee: (await feeOf(id))?.amount ?? 0 };
+      expect([
+        { amount: 100_000, fee: 0 },
+        { amount: 200_000, fee: 999 },
+      ]).toContainEqual(hasil);
+    }
+  });
+
   it("menolak akun sama dan transaksi yang bukan transfer", async () => {
     const id = await create(0);
     expect(await updateTransfer(userId, id, { ...transfer(0), toAccountId: bni }, { today: TODAY })).toMatchObject({

@@ -2,8 +2,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users, type UserId } from "@/db/schema";
-import type { LoginRateLimiter } from "./login-rate-limiter";
 import { verifyPassword } from "./password";
+import type { RateLimiter } from "./rate-limiter";
 
 // Tidak ditaruh di services/: fungsi di sana wajib menerima userId, sedangkan
 // di sini user-nya justru sedang dicari.
@@ -13,7 +13,7 @@ export type LoginResult = { ok: true; userId: UserId } | { ok: false; error: str
 /** Periksa username dan password. Pesannya tidak memberi tahu mana yang salah. */
 export async function checkLogin(
   input: { username: string; password: string },
-  limiter: LoginRateLimiter,
+  limiter: RateLimiter<UserId>,
 ): Promise<LoginResult> {
   const wrong: LoginResult = { ok: false, error: "Username atau password salah." };
 

@@ -11,6 +11,7 @@ import {
   type UserId,
 } from "@/db/schema";
 import { formatTanggal } from "@/lib/date";
+import { demoLimitError } from "@/lib/demo-limit";
 import type { AdjustmentInput, IncomeExpenseInput, TransferInput } from "@/lib/validation/transaction";
 import { getAccountBalance } from "./dashboard";
 import type { ServiceResult } from "./result";
@@ -104,19 +105,24 @@ export async function createIncomeExpense(
   const error = await validateIncomeExpense(userId, input, today);
   if (error) return error;
 
-  const [{ id }] = await db
-    .insert(transactions)
-    .values({
-      userId,
-      type: input.type,
-      amount: input.amount,
-      accountId: input.accountId,
-      categoryId: input.categoryId,
-      date: input.date,
-      note: input.note,
-    })
-    .$returningId();
-  return { ok: true, id };
+  return db.transaction(async (tx) => {
+    const full = await demoLimitError(tx, userId, "transactions");
+    if (full) return full;
+
+    const [{ id }] = await tx
+      .insert(transactions)
+      .values({
+        userId,
+        type: input.type,
+        amount: input.amount,
+        accountId: input.accountId,
+        categoryId: input.categoryId,
+        date: input.date,
+        note: input.note,
+      })
+      .$returningId();
+    return { ok: true, id };
+  });
 }
 
 /**
@@ -229,7 +235,10 @@ export async function createTransfer(
   const { from, to, adminFeeCategoryId } = check;
 
   // db.transaction: kalau ada error di dalamnya, semua perubahan dibatalkan (ROLLBACK).
-  const id = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    const full = await demoLimitError(tx, userId, "transactions", adminFeeCategoryId === null ? 1 : 2);
+    if (full) return full;
+
     const [{ id: transferId }] = await tx
       .insert(transactions)
       .values({
@@ -252,10 +261,8 @@ export async function createTransfer(
         ...feeValues(input, to),
       });
     }
-    return transferId;
+    return { ok: true, id: transferId };
   });
-
-  return { ok: true, id };
 }
 
 /**
@@ -276,7 +283,21 @@ export async function updateTransfer(
   if (!check.ok) return check;
   const { to, adminFeeCategoryId } = check;
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    // Dipanggil untuk setiap perubahan, juga saat biaya admin dikosongkan, karena
+    // fungsi ini mengunci baris user. Tanpa kunci, dua tab yang menyimpan transfer
+    // yang sama bersamaan bisa menghilangkan biaya adminnya.
+    const full = await demoLimitError(tx, userId, "transactions");
+
+    const [fee] = await tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.parentId, id)));
+
+    // Jumlah baris hanya bertambah kalau sebelumnya tidak ada biaya admin.
+    // Ditolak sebelum mengubah apa pun, jadi transfernya tetap utuh.
+    if (full && adminFeeCategoryId !== null && !fee) return full;
+
     await tx
       .update(transactions)
       .set({
@@ -287,11 +308,6 @@ export async function updateTransfer(
         note: input.note,
       })
       .where(owned(userId, id));
-
-    const [fee] = await tx
-      .select({ id: transactions.id })
-      .from(transactions)
-      .where(and(eq(transactions.userId, userId), eq(transactions.parentId, id)));
 
     if (adminFeeCategoryId === null) {
       if (fee) await tx.delete(transactions).where(owned(userId, fee.id));
@@ -306,9 +322,8 @@ export async function updateTransfer(
         ...feeValues(input, to),
       });
     }
+    return { ok: true, id };
   });
-
-  return { ok: true, id };
 }
 
 /**
@@ -349,9 +364,14 @@ export async function createAdjustment(
   const dateError = checkDate(today, today, account);
   if (dateError) return dateError;
 
-  const [{ id }] = await db
-    .insert(transactions)
-    .values({ userId, type: "adjustment", amount: delta, accountId, date: today, note: input.note })
-    .$returningId();
-  return { ok: true, id, delta };
+  return db.transaction(async (tx) => {
+    const full = await demoLimitError(tx, userId, "transactions");
+    if (full) return full;
+
+    const [{ id }] = await tx
+      .insert(transactions)
+      .values({ userId, type: "adjustment", amount: delta, accountId, date: today, note: input.note })
+      .$returningId();
+    return { ok: true, id, delta };
+  });
 }
