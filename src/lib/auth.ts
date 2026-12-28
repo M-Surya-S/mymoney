@@ -19,7 +19,8 @@ import {
 
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60_000;
 
-export type CurrentUser = { id: UserId; isDemo: boolean };
+/** `demoExpiresAt` hanya terisi untuk user demo. */
+export type CurrentUser = { id: UserId; demoExpiresAt: Date | null };
 
 /**
  * User yang sedang login, atau null kalau belum login.
@@ -45,11 +46,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     .from(users)
     .where(eq(users.id, userId));
   if (!user) return null;
-  if (user.demoExpiresAt === null) return { id: user.id, isDemo: false };
+  if (user.demoExpiresAt === null) return user;
 
   // Data demo baru dihapus pada jadwal pembersihan berikutnya, jadi demo yang
   // waktunya habis masih bisa ada di database sampai 10 menit.
-  return user.demoExpiresAt.getTime() > Date.now() ? { id: user.id, isDemo: true } : null;
+  return user.demoExpiresAt.getTime() > Date.now() ? user : null;
 });
 
 /**

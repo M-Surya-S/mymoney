@@ -159,5 +159,5 @@ src/
   proxy.ts          pemeriksaan sesi awal untuk semua halaman
 drizzle/            file migrasi SQL
 scripts/            auth-setup, database demo, screenshot
-docs/               PRD, desain multi-user, rencana pengerjaan, dan screenshot
+docs/               PRD, desain multi-user, dan screenshot
 ```

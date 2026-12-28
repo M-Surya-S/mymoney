@@ -58,7 +58,7 @@ Halaman login:
 **Pengunjung:**
 
 - "Coba demo" langsung membuka Dasbor yang sudah berisi data contoh.
-- Label "Mode demo · data fiktif, berlaku 12 jam" tampil di atas setiap halaman.
+- Label "Mode demo · sisa 11 jam 45 menit" tampil di atas setiap halaman, dan sisa waktunya terus berjalan.
 - Semua fitur bisa dipakai, termasuk ubah, hapus, pengaturan, dan ekspor CSV.
 - Membuka web lagi dalam 12 jam dengan browser yang sama menampilkan data demo yang sama.
 - Setelah 12 jam, data demonya dihapus dan pengunjung kembali ke halaman login.

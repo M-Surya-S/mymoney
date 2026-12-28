@@ -119,7 +119,7 @@ Ada delapan fitur: F1 sampai F7 di versi 1, dan F8 dari tahap 9. Saldo tidak per
 - Setiap klik menghasilkan demo yang terpisah. Semua fitur bisa dipakai, dan perubahan hanya terlihat di demo itu.
 - Demo berlaku 12 jam. Setelah itu sesinya ditolak dan datanya dihapus otomatis.
 - Batasnya 100 demo baru per jam untuk semua pengunjung. Satu demo paling banyak berisi 500 transaksi, 50 akun, 50 pos, dan 50 preset, termasuk data contoh.
-- Selama demo, setiap halaman menampilkan label bahwa datanya fiktif.
+- Selama demo, setiap halaman menampilkan label "Mode demo" beserta sisa waktunya.
 
 ## Model data
 
