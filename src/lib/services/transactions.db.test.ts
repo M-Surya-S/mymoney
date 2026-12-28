@@ -75,7 +75,7 @@ describe("createIncomeExpense", () => {
   it("menyimpan pemasukan dengan pos pemasukan", async () => {
     const result = await createIncomeExpense(
       userId,
-      { ...expense(), type: "income", amount: 4_300_000, categoryId: gaji, note: null },
+      { ...expense(), type: "income", amount: 3_500_000, categoryId: gaji, note: null },
       { today: TODAY },
     );
     expect(result.ok).toBe(true);
@@ -135,7 +135,7 @@ describe("createTransfer", () => {
   });
 
   const transfer = () => ({
-    amount: 850_000,
+    amount: 600_000,
     fromAccountId: bni,
     toAccountId: mandiri,
     fee: 0,
@@ -153,7 +153,7 @@ describe("createTransfer", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       type: "transfer",
-      amount: 850_000,
+      amount: 600_000,
       accountId: bni,
       toAccountId: mandiri,
       categoryId: null,
@@ -170,7 +170,7 @@ describe("createTransfer", () => {
     const rows = await allRows();
     expect(rows).toHaveLength(2);
     const [parent, fee] = rows;
-    expect(parent).toMatchObject({ id: result.id, type: "transfer", amount: 850_000 });
+    expect(parent).toMatchObject({ id: result.id, type: "transfer", amount: 600_000 });
     expect(fee).toMatchObject({
       type: "expense",
       amount: 2_500,
@@ -182,8 +182,8 @@ describe("createTransfer", () => {
     });
 
     // Saldo: asal berkurang nominal + biaya, tujuan bertambah nominal saja.
-    expect(calculateBalance(bni, 1_000_000, rows)).toBe(1_000_000 - 850_000 - 2_500);
-    expect(calculateBalance(mandiri, 0, rows)).toBe(850_000);
+    expect(calculateBalance(bni, 1_000_000, rows)).toBe(1_000_000 - 600_000 - 2_500);
+    expect(calculateBalance(mandiri, 0, rows)).toBe(600_000);
   });
 
   it("gagal bersama: kalau biaya admin gagal disimpan, transfer juga batal", async () => {
@@ -257,7 +257,7 @@ describe("deleteTransaction", () => {
   const transferWithFee = () =>
     createTransfer(
       userId,
-      { amount: 850_000, fromAccountId: bni, toAccountId: mandiri, fee: 2_500, date: TODAY, note: null },
+      { amount: 600_000, fromAccountId: bni, toAccountId: mandiri, fee: 2_500, date: TODAY, note: null },
       { today: TODAY },
     );
   const count = async () => (await db.select().from(transactions)).length;

@@ -54,7 +54,7 @@ it("instalasi baru: berisi satu user, yaitu pemilik tanpa password", async () =>
 async function isiDataLama() {
   await conn.query(`INSERT INTO accounts (id, name, type, opening_balance, opening_date, sort_order, archived_at) VALUES
     (1, 'BNI', 'bank', 500000, '2026-11-01', 1, NULL),
-    (4, 'ShopeePay Later', 'paylater', -282000, '2026-11-01', 2, '2026-11-20 08:00:00')`);
+    (4, 'ShopeePay Later', 'paylater', -360000, '2026-11-01', 2, '2026-11-20 08:00:00')`);
   await conn.query(`INSERT INTO categories (id, name, kind, sort_order, archived_at, slug) VALUES
     (1, 'Gaji', 'income', 1, NULL, NULL),
     (2, 'Harian', 'expense', 2, NULL, NULL),
@@ -64,7 +64,7 @@ async function isiDataLama() {
   await conn.query(`INSERT INTO transactions
     (id, date, type, amount, account_id, to_account_id, category_id, note, parent_id, created_at, updated_at) VALUES
     (1, '2026-11-02', 'income', 3500000, 1, NULL, 1, 'Gaji', NULL, '2026-11-02 09:00:00', '2026-11-03 10:00:00'),
-    (2, '2026-11-05', 'transfer', 141000, 1, 4, NULL, NULL, NULL, '2026-11-05 09:00:00', '2026-11-05 09:00:00'),
+    (2, '2026-11-05', 'transfer', 120000, 1, 4, NULL, NULL, NULL, '2026-11-05 09:00:00', '2026-11-05 09:00:00'),
     (3, '2026-11-05', 'expense', 2500, 1, NULL, 3, 'Biaya admin', 2, '2026-11-05 09:00:00', '2026-11-05 09:00:00'),
     (7, '2026-11-09', 'adjustment', -7000, 1, NULL, NULL, NULL, NULL, '2026-11-09 09:00:00', '2026-11-09 09:00:00')`);
 }

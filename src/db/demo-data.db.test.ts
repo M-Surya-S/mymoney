@@ -48,7 +48,7 @@ it.each([
   expect([tanggal[0], tanggal.at(-1)]).toEqual([pertama, terakhir]);
 });
 
-it("sisa paylater bukan angka asli yang ada di PRD", async () => {
+it("sisa paylater demo Rp360.000", async () => {
   await insertDemoData(db, pemilik, "2026-12-28");
   const paylater = (await isi(pemilik)).accounts.filter((a) => a.type === "paylater");
   expect(paylater.map((a) => a.openingBalance)).toEqual([-360_000]);

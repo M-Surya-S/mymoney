@@ -15,8 +15,8 @@ describe("AccountInputSchema", () => {
   });
 
   it("paylater: sisa utang diisi positif, disimpan negatif", () => {
-    const result = AccountInputSchema.parse({ ...base, type: "paylater", openingAmount: "282.000" });
-    expect(result.openingBalance).toBe(-282_000);
+    const result = AccountInputSchema.parse({ ...base, type: "paylater", openingAmount: "360.000" });
+    expect(result.openingBalance).toBe(-360_000);
   });
 
   it("paylater dengan utang 0 disimpan sebagai 0, bukan -0", () => {

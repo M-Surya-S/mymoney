@@ -4,6 +4,10 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari ba
 bank, e-wallet, paylater, dan tunai. Dirancang untuk HP, supaya belanja rutin bisa
 dicatat dalam 3–5 detik lewat tombol cepat.
 
+**[Coba demo](https://mymoney.suryasaniansyah.my.id)**: tekan "Coba demo" di halaman login.
+Tidak perlu mendaftar. Datanya fiktif dan terhapus setelah 12 jam. Tampilannya dibuat
+untuk HP.
+
 <p>
   <img src="docs/screenshots/dasbor.png" alt="Dasbor: kekayaan bersih, saldo per jenis akun, dan pengeluaran per pos" width="200">
   <img src="docs/screenshots/catat.png" alt="Halaman Catat dengan tombol cepat yang sudah mengisi akun dan pos" width="200">
@@ -28,8 +32,11 @@ dicatat dalam 3–5 detik lewat tombol cepat.
 - **Penyesuaian saldo.** Menyamakan saldo aplikasi dengan saldo asli; selisihnya tidak
   dihitung sebagai pemasukan atau pengeluaran.
 - **Ekspor CSV.** Semua transaksi atau sesuai filter Riwayat, siap dibuka di Excel/Google Sheets.
-- **Login satu password.** Hash di environment variable, sesi cookie httpOnly bertanda
-  tangan selama 30 hari, dan batas 5 kali gagal per 15 menit.
+- **Login.** Username dan password, dengan hash scrypt di database. Sesi memakai cookie
+  httpOnly bertanda tangan selama 30 hari. Batasnya 5 kali gagal per 15 menit untuk setiap
+  user.
+- **Mode demo.** Satu klik membuat user sementara dengan data contohnya sendiri. Semua fitur
+  bisa dicoba, dan perubahan pengunjung tidak terlihat oleh orang lain.
 
 ## Teknologi
 
@@ -56,7 +63,15 @@ dicatat dalam 3–5 detik lewat tombol cepat.
   database. Validasi Zod ada di `src/lib/validation/*`. Server Action di `src/app/actions/*`
   hanya tipis: cek login, validasi, panggil service, lalu `revalidatePath` dan `redirect`.
 - **Keamanan berlapis.** `src/proxy.ts` mengalihkan pengunjung tanpa sesi ke halaman login,
-  dan setiap Server Action serta Route Handler memeriksa sesi lagi.
+  dan setiap Server Action serta Route Handler memeriksa sesi lagi. Percobaan login dicatat
+  sebelum password diperiksa, jadi banyak percobaan sekaligus tidak bisa melewati batasnya.
+- **Data terpisah per user.** Setiap query disaring dengan `user_id`. Foreign key memakai
+  pasangan `(user_id, id)`, sehingga database sendiri menolak transaksi yang memakai akun
+  milik user lain. Tes isolasi gagal kalau ada fungsi service yang belum diuji.
+- **Demo di database yang sama.** Pengunjung mencoba aplikasi yang sama persis dengan yang
+  dipakai setiap hari. Isi demo dibatasi, dan demo yang habis waktunya dihapus setiap
+  10 menit oleh server aplikasi sendiri (`src/instrumentation.ts`). Pilihan lain yang
+  dipertimbangkan ada di [`docs/MULTI-USER.md`](docs/MULTI-USER.md).
 
 Spesifikasi lengkap ada di [`docs/PRD.md`](docs/PRD.md).
 
@@ -84,6 +99,8 @@ npm run auth:setup
 # 6. Jalankan
 npm run dev                 # http://localhost:3000
 ```
+
+Saldo awal semua akun adalah 0. Isi saldo sebenarnya lewat Pengaturan → Akun.
 
 Ingin mencoba dengan data contoh tanpa menyentuh data asli? Buat database demo lalu
 arahkan aplikasi ke sana:
@@ -134,12 +151,13 @@ src/
     actions/        Server Actions (mutasi data)
     ekspor/         Route Handler unduh CSV
   components/       komponen UI bersama
-  db/               skema Drizzle, koneksi, seed
+  db/               skema Drizzle, koneksi, data awal, dan data demo
   lib/
     services/       logika data + tes integrasi (*.db.test.ts)
     validation/     skema Zod + tes
+  instrumentation.ts  pembersihan demo berkala, dimulai saat server menyala
   proxy.ts          pemeriksaan sesi awal untuk semua halaman
 drizzle/            file migrasi SQL
 scripts/            auth-setup, database demo, screenshot
-docs/               PRD dan screenshot
+docs/               PRD, desain multi-user, rencana pengerjaan, dan screenshot
 ```

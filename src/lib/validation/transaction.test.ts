@@ -54,7 +54,7 @@ describe("IncomeExpenseSchema", () => {
 
 describe("TransferSchema", () => {
   const transfer = {
-    amount: "850.000",
+    amount: "600.000",
     fromAccountId: "1",
     toAccountId: "3",
     fee: "",
@@ -64,7 +64,7 @@ describe("TransferSchema", () => {
 
   it("biaya admin kosong menjadi 0", () => {
     expect(TransferSchema.parse(transfer)).toEqual({
-      amount: 850_000,
+      amount: 600_000,
       fromAccountId: 1,
       toAccountId: 3,
       fee: 0,

@@ -22,7 +22,7 @@ Pengunjung web portofolio bisa mencoba MyMoney langsung dengan data fiktif, di w
 - Batas 5 kali gagal login berlaku untuk semua orang sekaligus, jadi orang lain bisa mengunci login pemilik.
 - Kegagalan login dicatat setelah password selesai diperiksa. Dalam pengujian, 20 dari 20 percobaan yang dikirim bersamaan lolos dari batas itu. Ini harus diperbaiki sebelum halaman login dibuka untuk umum.
 - Nama akun, pos, dan preset harus unik di seluruh database.
-- Data contoh sudah ada di `scripts/demo-db.ts`, tetapi sisa paylater-nya sama dengan angka asli di PRD.
+- Data contoh sudah ada di `scripts/demo-db.ts`, tetapi hanya bisa dipakai lewat database terpisah.
 
 ## Cara yang dipertimbangkan
 
@@ -207,11 +207,11 @@ Catatan:
 
 ### 9e. Buka untuk umum
 
-- README: fitur, keputusan desain, cara menjalankan, dan tautan demo. Screenshot diambil ulang karena angka paylater berubah.
-- `docs/PRD.md` (beserta dokumen utamanya di Claude Docs) dan `CLAUDE.md`: keputusan "satu password", "multi-user di luar lingkup", dan "tidak dibuka langsung ke internet" diperbarui. Bagian "Model data" di PRD juga disesuaikan.
+- README: fitur, keputusan desain, cara menjalankan, dan tautan demo. Screenshot diambil ulang karena data contohnya berubah.
+- `docs/PRD.md` dan `CLAUDE.md`: keputusan "satu password", "multi-user di luar lingkup", dan "tidak dibuka langsung ke internet" diperbarui. Bagian "Model data" di PRD juga disesuaikan.
 - Pembaruan server, dengan urutan: backup, uji migrasi di salinan database server, pasang versi baru, login sebagai pemilik dan cocokkan saldo, lalu terakhir buka akses untuk umum. Perintahnya diberikan lewat percakapan, bukan di repo, karena panduan deploy memang tidak disimpan di sini.
 - Binary log MySQL di server disimpan lebih singkat, misalnya 1 hari, atau dimatikan kalau tidak dipakai untuk backup. MySQL 8.4 menyalakannya secara bawaan dan menyimpannya 30 hari. Setiap perubahan data demo ikut tercatat di sana (sekitar 8 KB per demo dan 1 KB per transaksi yang diubah), dan batas isi demo tidak membatasinya.
-- Sisa paylater asli masih tertulis di `docs/PRD.md`, `src/db/seed.ts`, dan beberapa tes. Pemilik memutuskan apakah angkanya diganti sebelum repo ditunjukkan di portofolio. Angka lama tetap ada di riwayat git.
+- Nominal di dokumen, `db:seed`, dan tes hanya contoh.
 - Kalau migrasi di server gagal di tengah jalan, database dihapus dan dibuat ulang dulu, baru backup dimuat. Memuat backup di atas database yang setengah jadi menyisakan tabel `users`, sehingga migrasi berikutnya gagal.
 
 **Selesai kalau:** saldo pemilik di server sama seperti sebelum pembaruan, dan demo bisa dibuka dari jaringan lain tanpa login.

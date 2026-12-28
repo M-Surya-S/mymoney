@@ -23,7 +23,7 @@ describe("formatRupiah", () => {
   });
 
   it("nominal negatif diberi tanda minus di depan", () => {
-    expect(formatRupiah(-282_000)).toBe("-Rp282.000");
+    expect(formatRupiah(-360_000)).toBe("-Rp360.000");
   });
 });
 

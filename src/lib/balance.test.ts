@@ -16,10 +16,10 @@ describe("calculateBalance", () => {
 
   it("pemasukan menambah dan pengeluaran mengurangi saldo", () => {
     const txs = [
-      tx({ type: "income", amount: 4_300_000, accountId: BNI, toAccountId: null }),
+      tx({ type: "income", amount: 3_500_000, accountId: BNI, toAccountId: null }),
       tx({ type: "expense", amount: 25_000, accountId: BNI, toAccountId: null }),
     ];
-    expect(calculateBalance(BNI, 0, txs)).toBe(4_275_000);
+    expect(calculateBalance(BNI, 0, txs)).toBe(3_475_000);
   });
 
   it("mengabaikan transaksi milik akun lain", () => {
@@ -28,21 +28,21 @@ describe("calculateBalance", () => {
   });
 
   it("transfer mengurangi akun asal dan menambah akun tujuan", () => {
-    const txs = [tx({ type: "transfer", amount: 850_000, accountId: BNI, toAccountId: MANDIRI })];
-    expect(calculateBalance(BNI, 1_000_000, txs)).toBe(150_000);
-    expect(calculateBalance(MANDIRI, 0, txs)).toBe(850_000);
+    const txs = [tx({ type: "transfer", amount: 600_000, accountId: BNI, toAccountId: MANDIRI })];
+    expect(calculateBalance(BNI, 1_000_000, txs)).toBe(400_000);
+    expect(calculateBalance(MANDIRI, 0, txs)).toBe(600_000);
   });
 
   it("transfer dengan biaya admin: total saldo hanya berkurang sebesar biaya admin", () => {
     const txs = [
-      tx({ type: "transfer", amount: 850_000, accountId: BNI, toAccountId: MANDIRI }),
+      tx({ type: "transfer", amount: 600_000, accountId: BNI, toAccountId: MANDIRI }),
       // biaya admin = expense terpisah dari akun asal
       tx({ type: "expense", amount: 2_500, accountId: BNI, toAccountId: null }),
     ];
     const bni = calculateBalance(BNI, 1_000_000, txs);
     const mandiri = calculateBalance(MANDIRI, 0, txs);
-    expect(bni).toBe(147_500);
-    expect(mandiri).toBe(850_000);
+    expect(bni).toBe(397_500);
+    expect(mandiri).toBe(600_000);
     expect(bni + mandiri).toBe(1_000_000 - 2_500);
   });
 
@@ -56,9 +56,9 @@ describe("calculateBalance", () => {
 
   it("paylater: bayar cicilan mengurangi utang, belanja menambah utang", () => {
     const txs = [
-      tx({ type: "transfer", amount: 141_000, accountId: BNI, toAccountId: PAYLATER }),
+      tx({ type: "transfer", amount: 120_000, accountId: BNI, toAccountId: PAYLATER }),
       tx({ type: "expense", amount: 50_000, accountId: PAYLATER, toAccountId: null }),
     ];
-    expect(calculateBalance(PAYLATER, -282_000, txs)).toBe(-191_000);
+    expect(calculateBalance(PAYLATER, -360_000, txs)).toBe(-290_000);
   });
 });

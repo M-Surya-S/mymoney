@@ -17,18 +17,18 @@ import {
 
 const today = todayInWITA();
 
-const ACCOUNTS: { name: string; type: AccountType; openingBalance: number }[] = [
-  { name: "BNI", type: "bank", openingBalance: 0 },
-  { name: "SeaBank", type: "bank", openingBalance: 0 },
-  { name: "Mandiri", type: "bank", openingBalance: 0 },
-  { name: "BRI", type: "bank", openingBalance: 0 },
-  { name: "DANA", type: "ewallet", openingBalance: 0 },
-  { name: "GoPay", type: "ewallet", openingBalance: 0 },
-  { name: "Doomo", type: "ewallet", openingBalance: 0 },
-  { name: "ShopeePay", type: "ewallet", openingBalance: 0 },
-  // Sisa cicilan 2 × Rp141.000
-  { name: "ShopeePay Later", type: "paylater", openingBalance: -282_000 },
-  { name: "Tunai", type: "cash", openingBalance: 0 },
+// Saldo awal semua akun 0, lalu diisi pemilik lewat Pengaturan → Akun.
+const ACCOUNTS: { name: string; type: AccountType }[] = [
+  { name: "BNI", type: "bank" },
+  { name: "SeaBank", type: "bank" },
+  { name: "Mandiri", type: "bank" },
+  { name: "BRI", type: "bank" },
+  { name: "DANA", type: "ewallet" },
+  { name: "GoPay", type: "ewallet" },
+  { name: "Doomo", type: "ewallet" },
+  { name: "ShopeePay", type: "ewallet" },
+  { name: "ShopeePay Later", type: "paylater" },
+  { name: "Tunai", type: "cash" },
 ];
 
 const CATEGORIES: { name: string; kind: CategoryKind; slug?: string }[] = [

@@ -1,6 +1,6 @@
 # PRD — MyMoney
 
-Versi dokumen: 18 Des 2026. Sumber utama: dokumen PRD di Claude Docs (https://claude.ai/artifact/F3MkBv2bEKyvgWYr7YYvka). File ini adalah salinannya di repo.
+Versi dokumen: 28 Des 2026. Berlaku untuk versi 1 dan tahap 9 (multi-user dan mode demo). Nominal di dokumen ini hanya contoh.
 
 ## Latar belakang dan tujuan
 
@@ -8,23 +8,28 @@ MyMoney adalah aplikasi web yang mencatat pemasukan, pengeluaran, dan transfer d
 
 Saat ini uang tersebar di 4 bank (BNI, SeaBank, Mandiri, BRI), 4 e-wallet (DANA, GoPay, Doomo, ShopeePay), ShopeePay Later, dan uang tunai. Pengelolaan memakai sistem pos per rekening: BNI untuk gaji dan kewajiban, SeaBank untuk tabungan, Mandiri untuk kebutuhan harian, dan BRI untuk hobi. Belum ada catatan yang menyatukan semuanya.
 
-Pemasukan saat ini Rp4,3 juta/bulan dari magang (14 Des 2026 – Jun 2027). Setelah magang, pemasukan menjadi tidak tetap dari kerja sebagai driver Maxim. Karena itu aplikasi tidak boleh bergantung pada tanggal gajian yang tetap.
+Pemasukan bisa berupa gaji bulanan, bisa juga pendapatan harian yang tidak tentu. Karena itu aplikasi tidak boleh bergantung pada tanggal gajian yang tetap.
 
 Tujuan sampingan: proyek ini menjadi portofolio dan sarana belajar Next.js dan React.
 
 ## Pengguna dan konteks pemakaian
 
-Penggunanya satu orang, yaitu pemilik aplikasi, dan aplikasi diakses terutama dari browser HP.
+Ada dua macam pengguna, dan keduanya terutama memakai browser HP:
+
+- **Pemilik** mencatat keuangannya sendiri setiap hari.
+- **Pengunjung portofolio** mencoba aplikasi lewat mode demo dengan data fiktif miliknya sendiri. Pengunjung tidak bisa melihat data pemilik atau demo orang lain.
+
+Pemakaian harian pemilik:
 
 - **Belanja kecil yang sering:** tahu, tepung, Indomie, dan bensin, kira-kira setiap 2 hari. Mencatatnya harus selesai dalam beberapa detik, biasanya langsung setelah membayar.
-- **Pemasukan:** gaji magang sebulan sekali, lalu nanti pendapatan Maxim yang kecil-kecil dan tidak tentu.
+- **Pemasukan:** gaji sebulan sekali, atau pendapatan harian yang kecil-kecil dan tidak tentu.
 - **Transfer antar akun:** sering terjadi, misalnya BNI ke Mandiri saat gajian, atau BRI ke DANA sebelum membeli game di Steam.
 - **Melihat ringkasan:** sesekali, untuk mengecek saldo semua akun dan pengeluaran per pos bulan ini.
 - **Input selalu manual.** Aplikasi tidak terhubung ke bank atau e-wallet.
 
 ## Lingkup
 
-Versi 1 hanya untuk mencatat transaksi dan melihat ringkasannya. Fitur perencanaan menyusul di fase berikutnya.
+Versi 1 hanya untuk mencatat transaksi dan melihat ringkasannya. Tahap 9 menambahkan pemisahan data per user dan mode demo. Fitur perencanaan menyusul di fase berikutnya.
 
 **Goals (versi 1)**
 
@@ -33,13 +38,18 @@ Versi 1 hanya untuk mencatat transaksi dan melihat ringkasannya. Fitur perencana
 - Menampilkan pemasukan dan pengeluaran per pos untuk bulan berjalan.
 - Mencatat belanja rutin dalam 3–5 detik lewat tombol cepat.
 
-**Non-goals (belum dikerjakan di versi 1)**
+**Goals (tahap 9)**
+
+- Pengunjung bisa mencoba semua fitur dengan satu klik, tanpa menyentuh data pemilik.
+
+**Non-goals (belum dikerjakan)**
 
 - Sistem amplop dan alokasi pemasukan otomatis ke pos.
 - Target tabungan beserta proyeksinya.
 - Mode driver Maxim (pendapatan per trip, biaya operasional motor).
-- Koneksi ke bank atau e-wallet, impor mutasi, dan banyak pengguna.
-- Aplikasi native Android atau iOS.
+- Koneksi ke bank atau e-wallet dan impor mutasi.
+- Pendaftaran pengguna. User tetap hanya satu, yaitu pemilik.
+- Tampilan desktop dan aplikasi native Android atau iOS.
 
 **Anti-goals (dianggap gagal meskipun aplikasinya jalan)**
 
@@ -47,17 +57,18 @@ Versi 1 hanya untuk mencatat transaksi dan melihat ringkasannya. Fitur perencana
 - Transfer antar akun ikut terhitung sebagai pengeluaran atau pemasukan.
 - Saldo di aplikasi tidak bisa dicocokkan dengan saldo asli di bank atau e-wallet.
 - Data hilang tanpa ada backup.
+- Pengunjung demo bisa membaca atau mengubah data pemilik.
 
 ## Kebutuhan fungsional
 
-Ada tujuh fitur di versi 1. Saldo tidak pernah disimpan, tetapi selalu dihitung dari saldo awal ditambah semua transaksi.
+Ada delapan fitur: F1 sampai F7 di versi 1, dan F8 dari tahap 9. Saldo tidak pernah disimpan, tetapi selalu dihitung dari saldo awal ditambah semua transaksi.
 
 **F1. Akun**
 
 - Jenis akun: Bank, E-wallet, Paylater, dan Tunai.
 - Data awal: BNI, SeaBank, Mandiri, BRI, DANA, GoPay, Doomo, ShopeePay, ShopeePay Later, dan Tunai.
 - Setiap akun punya saldo awal dan tanggal saldo awal.
-- Paylater adalah akun utang, jadi saldonya negatif. Saldo awalnya adalah sisa cicilan (2 × Rp141.000 = −Rp282.000).
+- Paylater adalah akun utang, jadi saldonya negatif. Saldo awalnya adalah sisa cicilan, misalnya sisa Rp360.000 disimpan sebagai −Rp360.000.
 - Akun bisa ditambah, diubah, dan diarsipkan. Akun yang sudah punya transaksi tidak bisa dihapus.
 
 **F2. Pos (kategori)**
@@ -96,23 +107,36 @@ Ada tujuh fitur di versi 1. Saldo tidak pernah disimpan, tetapi selalu dihitung 
 
 **F7. Login dan backup**
 
-- Login memakai satu password yang disimpan sebagai hash di environment variable. Sesi tersimpan di cookie httpOnly dan berlaku 30 hari.
+- Login memakai username dan password. Hash scrypt dari password disimpan di tabel `users`.
+- Sesi tersimpan di cookie httpOnly bertanda tangan yang berisi id user, dan berlaku 30 hari.
+- Setelah 5 kali gagal dalam 15 menit, login user itu ditolak sementara. Batas ini berlaku untuk setiap user, dan percobaan dicatat sebelum password diperiksa.
 - Transaksi bisa diekspor ke CSV. Backup database lengkap memakai mysqldump.
 - Ada transaksi "Penyesuaian saldo" untuk menyamakan saldo di aplikasi dengan saldo asli. Penyesuaian ini tidak dihitung sebagai pemasukan atau pengeluaran di ringkasan.
 
+**F8. Mode demo**
+
+- Tombol "Coba demo" di halaman login membuat user sementara beserta data contohnya, lalu langsung masuk. Pengunjung tidak perlu mengisi apa pun.
+- Setiap klik menghasilkan demo yang terpisah. Semua fitur bisa dipakai, dan perubahan hanya terlihat di demo itu.
+- Demo berlaku 12 jam. Setelah itu sesinya ditolak dan datanya dihapus otomatis.
+- Batasnya 100 demo baru per jam untuk semua pengunjung. Satu demo paling banyak berisi 500 transaksi, 50 akun, 50 pos, dan 50 preset, termasuk data contoh.
+- Selama demo, setiap halaman menampilkan label bahwa datanya fiktif.
+
 ## Model data
 
-Database MySQL 8 berisi empat tabel. Semua nominal disimpan sebagai BIGINT rupiah tanpa desimal, dan tanggal disimpan sebagai `YYYY-MM-DD` (kolom DATE) dalam zona waktu WITA (Asia/Makassar). Semua tabel memakai InnoDB dan utf8mb4.
+Database MySQL 8 berisi lima tabel. Semua nominal disimpan sebagai BIGINT rupiah tanpa desimal, dan tanggal disimpan sebagai `YYYY-MM-DD` (kolom DATE) dalam zona waktu WITA (Asia/Makassar). Semua tabel memakai InnoDB dan utf8mb4.
 
 | Tabel | Kolom | Catatan |
 | --- | --- | --- |
-| `accounts` | id, name, type, opening_balance, opening_date, sort_order, archived_at | `type`: bank, ewallet, paylater, cash. Paylater memakai opening_balance negatif. |
-| `categories` | id, name, kind, sort_order, archived_at | `kind`: income atau expense. |
-| `transactions` | id, date, type, amount, account_id, to_account_id, category_id, note, parent_id, created_at, updated_at | `type`: income, expense, transfer, adjustment. `to_account_id` hanya diisi untuk transfer. `category_id` kosong untuk transfer dan adjustment. `parent_id` menautkan biaya admin ke transfer induknya. |
-| `presets` | id, name, category_id, account_id, amount, sort_order | Untuk tombol cepat. `amount` boleh kosong. |
+| `users` | id, username, password_hash, demo_expires_at | `demo_expires_at` hanya terisi untuk user demo. User demo tidak punya password, jadi tidak bisa masuk lewat form login. |
+| `accounts` | id, user_id, name, type, opening_balance, opening_date, sort_order, archived_at | `type`: bank, ewallet, paylater, cash. Paylater memakai opening_balance negatif. |
+| `categories` | id, user_id, name, kind, sort_order, archived_at, slug | `kind`: income atau expense. `slug` menandai pos sistem, yaitu `admin_fee` untuk Biaya admin. Pos lain: kosong. |
+| `transactions` | id, user_id, date, type, amount, account_id, to_account_id, category_id, note, parent_id, created_at, updated_at | `type`: income, expense, transfer, adjustment. `to_account_id` hanya diisi untuk transfer. `category_id` kosong untuk transfer dan adjustment. `parent_id` menautkan biaya admin ke transfer induknya. |
+| `presets` | id, user_id, name, category_id, account_id, amount, sort_order | Untuk tombol cepat. `amount` boleh kosong. |
 
 **Aturan data**
 
+- Setiap akun, pos, transaksi, dan preset dimiliki satu user. Setiap query disaring dengan `user_id`, dan nama hanya perlu unik di dalam satu user.
+- Foreign key antar data memakai pasangan `(user_id, id)`, sehingga database menolak, misalnya, transaksi yang memakai akun milik user lain.
 - `amount` selalu positif, kecuali untuk adjustment yang boleh negatif.
 - Rumus saldo akun = opening_balance + pemasukan − pengeluaran − transfer keluar + transfer masuk + adjustment.
 - Transfer wajib punya akun asal dan tujuan yang berbeda.
@@ -123,10 +147,10 @@ Database MySQL 8 berisi empat tabel. Semua nominal disimpan sebagai BIGINT rupia
 
 Yang paling penting adalah kecepatan input di HP dan keamanan data keuangan.
 
-- **Mobile-first:** tampilan dirancang untuk layar 360 px, lalu diperluas untuk desktop. Navigasi bawah berisi Dasbor, Catat, Riwayat, dan Pengaturan.
+- **Mobile-first:** tampilan dirancang untuk layar 360 px. Di layar lebar, tampilannya tetap berupa kolom selebar HP. Navigasi bawah berisi Dasbor, Catat, Riwayat, dan Pengaturan.
 - **Cepat:** dasbor dan form siap dipakai di bawah 1 detik di jaringan lokal. Kolom nominal memakai keyboard angka (`inputmode="numeric"`) dan pemisah ribuan otomatis.
 - **Format Indonesia:** Rp dengan titik sebagai pemisah ribuan (Rp1.500.000), tanggal dalam format Indonesia, dan teks antarmuka dalam bahasa Indonesia.
-- **Keamanan:** semua halaman dan API wajib login. Password disimpan sebagai hash, bukan teks biasa. Ada batasan percobaan login. Setelah di-deploy, aplikasi tidak dibuka langsung ke internet, tetapi diakses lewat Tailscale atau VPN.
+- **Keamanan:** semua halaman dan API wajib login, kecuali halaman login itu sendiri. Password disimpan sebagai hash, bukan teks biasa. Aplikasi bisa dibuka dari internet lewat HTTPS, jadi data dijaga oleh login, batas percobaan, dan pemisahan data per user. Port aplikasi dan MySQL tidak dibuka ke internet.
 - **Data:** MySQL 8. Saat development memakai MySQL 8.4 di Docker (`compose.yaml`, hanya terbuka di `127.0.0.1`). Backup memakai mysqldump.
 - **Kualitas kode untuk portofolio:** TypeScript strict, validasi input di server, tes untuk logika saldo dan transfer, dan README berisi screenshot serta cara menjalankan.
 
@@ -141,9 +165,9 @@ Stack yang dipilih adalah Next.js + TypeScript + MySQL. Di home server, aplikasi
 | ORM | Drizzle | Ringan dan query-nya mirip SQL. Migrasi dikelola lewat drizzle-kit. |
 | UI | Tailwind CSS + shadcn/ui | Komponen siap pakai dan nyaman di HP. |
 | Validasi | Zod | Satu skema dipakai untuk form dan validasi server action. |
-| Login | Password tunggal + session cookie bertanda tangan | Penggunanya hanya satu orang, jadi Auth.js tidak diperlukan. |
+| Login | Username dan password + session cookie bertanda tangan | Tidak ada pendaftaran, jadi Auth.js tidak diperlukan. |
 | Tes | Vitest | Untuk logika saldo, transfer, dan validasi. |
-| Deploy (nanti) | Tanpa Docker: `output: "standalone"`, Node.js 22 + PM2 atau systemd, MySQL 8 terpasang langsung | Lebih sedikit lapisan untuk dirawat. Aplikasi diakses lewat Tailscale, dan port 3000 serta 3306 tidak dibuka ke internet. |
+| Deploy | Tanpa Docker: `next start` dengan Node.js 22 yang dijaga process manager, di belakang reverse proxy HTTPS, dengan MySQL 8 terpasang langsung | Lebih sedikit lapisan untuk dirawat. Port 3000 dan 3306 hanya bisa diakses dari server itu sendiri. |
 
 **Pendekatan yang dipertimbangkan**
 
@@ -166,18 +190,17 @@ Versi 1 dianggap berhasil kalau dipakai setiap hari selama sebulan penuh dan sal
 
 ## Fase berikutnya
 
-Setelah versi 1, mode Maxim harus siap sebelum magang selesai pada Juni 2027. Urutan berikut adalah usulan dan bisa berubah.
+Urutan berikut adalah usulan dan bisa berubah.
 
-1. **Deploy ke home server:** Node.js 22, MySQL 8, PM2 atau systemd, file .env dengan izin 600, zona waktu Asia/Makassar, akses lewat Tailscale, dan backup terjadwal dengan mysqldump. Fase ini dibutuhkan supaya aplikasi bisa dipakai harian dari HP di luar rumah.
-2. **Sistem amplop dan target tabungan:** setiap pemasukan dibagi ke pos sesuai template atau urutan prioritas. Ada bar progres menuju target Rp9,5 juta dan perkiraan tanggal tercapai.
-3. **Mode driver Maxim:** pendapatan harian, biaya operasional motor (bensin, oli, servis), dan pendapatan bersih per hari atau minggu.
-4. **PWA dan antrean offline:** aplikasi bisa dipasang di layar utama, dan transaksi yang dicatat tanpa sinyal tersimpan dulu lalu terkirim otomatis.
+1. **Sistem amplop dan target tabungan:** setiap pemasukan dibagi ke pos sesuai template atau urutan prioritas. Ada bar progres menuju target tabungan dan perkiraan tanggal tercapai.
+2. **Mode driver Maxim:** pendapatan harian, biaya operasional motor (bensin, oli, servis), dan pendapatan bersih per hari atau minggu.
+3. **PWA dan antrean offline:** aplikasi bisa dipasang di layar utama, dan transaksi yang dicatat tanpa sinyal tersimpan dulu lalu terkirim otomatis.
 
 ## Cara kerja dan keputusan
 
-Claude menulis kode sesuai PRD ini, lalu pemilik mereview setiap perubahan. Hanya satu hal yang masih terbuka, dan itu baru dibutuhkan di fase deploy.
+Claude menulis kode sesuai PRD ini, lalu pemilik mereview setiap perubahan.
 
-- **Pos Nongkrong** digabung ke Harian, sesuai anggaran Mandiri Rp850 rb/bulan.
+- **Pos Nongkrong** digabung ke Harian.
 - **Akun Tunai** masuk data awal.
 - **Docker** tidak dipakai untuk deploy. Deploy dilakukan langsung di home server dengan Node.js dan MySQL. Docker hanya dipakai untuk MySQL saat development di laptop.
-- **Masih terbuka:** perangkat dan sistem operasi home server.
+- **Mode demo** memakai web dan database yang sama dengan data pemilik, dipisahkan lewat `user_id`. Alasan dan rinciannya ada di [`MULTI-USER.md`](MULTI-USER.md).
