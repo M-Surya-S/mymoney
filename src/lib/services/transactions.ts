@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import { db } from "@/db";
 import {
   ADMIN_FEE_SLUG,
@@ -11,7 +11,7 @@ import {
   type UserId,
 } from "@/db/schema";
 import { formatTanggal } from "@/lib/date";
-import { demoLimitError } from "@/lib/demo-limit";
+import { demoLimitError, type Tx } from "@/lib/demo-limit";
 import type { AdjustmentInput, IncomeExpenseInput, TransferInput } from "@/lib/validation/transaction";
 import { getAccountBalance } from "./dashboard";
 import type { ServiceResult } from "./result";
@@ -162,7 +162,7 @@ export async function updateIncomeExpense(
 
 // ---------- Transfer ----------
 
-type TransferCheck = { ok: true; from: Account; to: Account; adminFeeCategoryId: number | null } | Failure;
+type TransferCheck = { ok: true; from: Account; to: Account } | Failure;
 
 async function validateTransfer(
   userId: UserId,
@@ -196,19 +196,37 @@ async function validateTransfer(
   }
   const dateError = checkDate(input.date, today, from, true) ?? checkDate(input.date, today, to, true);
   if (dateError) return dateError;
+  return { ok: true, from, to };
+}
 
-  let adminFeeCategoryId: number | null = null;
-  if (input.fee > 0) {
-    const [category] = await db
+/**
+ * Id pos Biaya admin milik user ini. Dibuat kalau belum ada, misalnya karena
+ * pemilik mengisi posnya sendiri tanpa `db:seed`. Kalau pos bernama
+ * "Biaya admin" sudah dibuat lewat Pengaturan, pos itu yang diberi slug.
+ * Dipanggil setelah demoLimitError(), yang mengunci baris user, jadi dua
+ * transfer bersamaan tidak membuat pos ini dua kali.
+ */
+async function ensureAdminFeeCategory(tx: Tx, userId: UserId): Promise<number> {
+  const find = () =>
+    tx
       .select({ id: categories.id })
       .from(categories)
       .where(and(eq(categories.userId, userId), eq(categories.slug, ADMIN_FEE_SLUG)));
-    if (!category) {
-      return { ok: false, field: "fee", error: "Pos Biaya admin tidak ditemukan. Jalankan seed ulang." };
-    }
-    adminFeeCategoryId = category.id;
-  }
-  return { ok: true, from, to, adminFeeCategoryId };
+
+  const [existing] = await find();
+  if (existing) return existing.id;
+
+  const [{ last }] = await tx
+    .select({ last: max(categories.sortOrder) })
+    .from(categories)
+    .where(eq(categories.userId, userId));
+  await tx
+    .insert(categories)
+    .values({ userId, name: "Biaya admin", kind: "expense", slug: ADMIN_FEE_SLUG, sortOrder: (last ?? 0) + 1 })
+    // Pos sistem tidak bisa diarsipkan, jadi arsipnya ikut dibuka.
+    .onDuplicateKeyUpdate({ set: { slug: ADMIN_FEE_SLUG, archivedAt: null } });
+  const [created] = await find();
+  return created.id;
 }
 
 /** Isi baris biaya admin: dari akun asal, tanggal sama dengan transfernya. */
@@ -232,11 +250,11 @@ export async function createTransfer(
 ): Promise<ServiceResult> {
   const check = await validateTransfer(userId, input, today);
   if (!check.ok) return check;
-  const { from, to, adminFeeCategoryId } = check;
+  const { from, to } = check;
 
   // db.transaction: kalau ada error di dalamnya, semua perubahan dibatalkan (ROLLBACK).
   return db.transaction(async (tx) => {
-    const full = await demoLimitError(tx, userId, "transactions", adminFeeCategoryId === null ? 1 : 2);
+    const full = await demoLimitError(tx, userId, "transactions", input.fee > 0 ? 2 : 1);
     if (full) return full;
 
     const [{ id: transferId }] = await tx
@@ -252,11 +270,11 @@ export async function createTransfer(
       })
       .$returningId();
 
-    if (adminFeeCategoryId !== null) {
+    if (input.fee > 0) {
       await tx.insert(transactions).values({
         userId,
         type: "expense",
-        categoryId: adminFeeCategoryId,
+        categoryId: await ensureAdminFeeCategory(tx, userId),
         parentId: transferId,
         ...feeValues(input, to),
       });
@@ -281,7 +299,7 @@ export async function updateTransfer(
 
   const check = await validateTransfer(userId, input, today, current);
   if (!check.ok) return check;
-  const { to, adminFeeCategoryId } = check;
+  const { to } = check;
 
   return db.transaction(async (tx) => {
     // Dipanggil untuk setiap perubahan, juga saat biaya admin dikosongkan, karena
@@ -296,7 +314,7 @@ export async function updateTransfer(
 
     // Jumlah baris hanya bertambah kalau sebelumnya tidak ada biaya admin.
     // Ditolak sebelum mengubah apa pun, jadi transfernya tetap utuh.
-    if (full && adminFeeCategoryId !== null && !fee) return full;
+    if (full && input.fee > 0 && !fee) return full;
 
     await tx
       .update(transactions)
@@ -309,7 +327,7 @@ export async function updateTransfer(
       })
       .where(owned(userId, id));
 
-    if (adminFeeCategoryId === null) {
+    if (input.fee === 0) {
       if (fee) await tx.delete(transactions).where(owned(userId, fee.id));
     } else if (fee) {
       await tx.update(transactions).set(feeValues(input, to)).where(owned(userId, fee.id));
@@ -317,7 +335,7 @@ export async function updateTransfer(
       await tx.insert(transactions).values({
         userId,
         type: "expense",
-        categoryId: adminFeeCategoryId,
+        categoryId: await ensureAdminFeeCategory(tx, userId),
         parentId: id,
         ...feeValues(input, to),
       });
