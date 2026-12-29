@@ -1,6 +1,6 @@
 # PRD — MyMoney
 
-Versi dokumen: 28 Des 2026. Berlaku untuk versi 1 dan tahap 9 (multi-user dan mode demo). Nominal di dokumen ini hanya contoh.
+Versi dokumen: 29 Des 2026. Berlaku untuk versi 1 dan tahap 9 (multi-user dan mode demo). Nominal di dokumen ini hanya contoh.
 
 ## Latar belakang dan tujuan
 
@@ -46,7 +46,6 @@ Versi 1 hanya untuk mencatat transaksi dan melihat ringkasannya. Tahap 9 menamba
 
 - Sistem amplop dan alokasi pemasukan otomatis ke pos.
 - Target tabungan beserta proyeksinya.
-- Mode driver Maxim (pendapatan per trip, biaya operasional motor).
 - Koneksi ke bank atau e-wallet dan impor mutasi.
 - Pendaftaran pengguna. User tetap hanya satu, yaitu pemilik.
 - Tampilan desktop dan aplikasi native Android atau iOS.
@@ -193,8 +192,7 @@ Versi 1 dianggap berhasil kalau dipakai setiap hari selama sebulan penuh dan sal
 Urutan berikut adalah usulan dan bisa berubah.
 
 1. **Sistem amplop dan target tabungan:** setiap pemasukan dibagi ke pos sesuai template atau urutan prioritas. Ada bar progres menuju target tabungan dan perkiraan tanggal tercapai.
-2. **Mode driver Maxim:** pendapatan harian, biaya operasional motor (bensin, oli, servis), dan pendapatan bersih per hari atau minggu.
-3. **PWA dan antrean offline:** aplikasi bisa dipasang di layar utama, dan transaksi yang dicatat tanpa sinyal tersimpan dulu lalu terkirim otomatis.
+2. **PWA dan antrean offline:** aplikasi bisa dipasang di layar utama, dan transaksi yang dicatat tanpa sinyal tersimpan dulu lalu terkirim otomatis.
 
 ## Cara kerja dan keputusan
 

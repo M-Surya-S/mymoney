@@ -1,6 +1,6 @@
 # Rencana tahap 9: multi-user dan mode demo
 
-Status: disetujui pemilik pada 26 Des 2026. Selesai: 9a, 9b, 9c, 9d.
+Status: disetujui pemilik pada 26 Des 2026. Semua sub-tahap sudah selesai.
 
 ## Tujuan
 
@@ -208,10 +208,10 @@ Catatan:
 ### 9e. Buka untuk umum
 
 - README: fitur, keputusan desain, cara menjalankan, dan tautan demo. Screenshot diambil ulang karena data contohnya berubah.
-- `docs/PRD.md` dan `CLAUDE.md`: keputusan "satu password", "multi-user di luar lingkup", dan "tidak dibuka langsung ke internet" diperbarui. Bagian "Model data" di PRD juga disesuaikan.
-- Pembaruan server, dengan urutan: backup, uji migrasi di salinan database server, pasang versi baru, login sebagai pemilik dan cocokkan saldo, lalu terakhir buka akses untuk umum. Perintahnya diberikan lewat percakapan, bukan di repo, karena panduan deploy memang tidak disimpan di sini.
-- Binary log MySQL di server disimpan lebih singkat, misalnya 1 hari, atau dimatikan kalau tidak dipakai untuk backup. MySQL 8.4 menyalakannya secara bawaan dan menyimpannya 30 hari. Setiap perubahan data demo ikut tercatat di sana (sekitar 8 KB per demo dan 1 KB per transaksi yang diubah), dan batas isi demo tidak membatasinya.
-- Nominal di dokumen, `db:seed`, dan tes hanya contoh.
+- `docs/PRD.md` dan `CLAUDE.md`: keputusan "satu password", "multi-user di luar lingkup", dan "tidak dibuka langsung ke internet" diperbarui. Bagian "Model data" di PRD juga disesuaikan. PRD sekarang berdiri sendiri sebagai versi untuk umum, bukan lagi salinan dokumen lain.
+- Pembaruan server, dengan urutan: uji migrasi di salinan database server, hentikan aplikasi dan buat backup, pasang versi baru beserta migrasinya, buat username dan password pemilik, lalu nyalakan aplikasi. Setelah itu saldo dicocokkan dan demo dicoba dari jaringan lain. Membuka akses untuk umum tidak menjadi langkah terpisah, karena aplikasi baru dinyalakan setelah migrasi dan password baru selesai. Perintahnya diberikan lewat percakapan, bukan di repo, karena panduan deploy memang tidak disimpan di sini.
+- Binary log MySQL di server sebaiknya disimpan lebih singkat, misalnya 1 hari, atau dimatikan kalau tidak dipakai untuk backup. MySQL 8.4 menyalakannya secara bawaan dan menyimpannya 30 hari. Setiap perubahan data demo ikut tercatat di sana (sekitar 8 KB per demo dan 1 KB per transaksi yang diubah), dan batas isi demo tidak membatasinya. Ini anjuran, bukan syarat selesai.
+- Nominal di dokumen dan tes hanya contoh. Saldo awal semua akun di `db:seed` adalah 0, lalu diisi pemilik lewat Pengaturan.
 - Kalau migrasi di server gagal di tengah jalan, database dihapus dan dibuat ulang dulu, baru backup dimuat. Memuat backup di atas database yang setengah jadi menyisakan tabel `users`, sehingga migrasi berikutnya gagal.
 
 **Selesai kalau:** saldo pemilik di server sama seperti sebelum pembaruan, dan demo bisa dibuka dari jaringan lain tanpa login.

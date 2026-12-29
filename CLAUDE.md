@@ -9,6 +9,7 @@ Aplikasi web pribadi untuk mencatat pemasukan, pengeluaran, dan transfer dari 10
 - Claude menulis kode sesuai PRD. Pemilik mereview setiap perubahan.
 - Kerjakan bertahap. Setiap tahap harus menghasilkan bagian aplikasi yang bisa dijalankan dan direview.
 - Komunikasi dalam bahasa Indonesia. Teks antarmuka aplikasi juga dalam bahasa Indonesia.
+- Repo ini publik. Angka pribadi dan detail server tidak ditulis di berkas mana pun, termasuk di pesan commit.
 - Proyek ini juga untuk portofolio dan belajar React. Saat menulis kode, jelaskan konsep React/Next.js yang dipakai secara singkat.
 
 ## Keputusan yang sudah final
@@ -57,7 +58,7 @@ Desain lengkap ada di `docs/MULTI-USER.md`.
 - 9b. Semua query disaring per user, dengan tes isolasi. (selesai)
 - 9c. Login dengan username dan password dari database. (selesai)
 - 9d. Mode demo: tombol "Coba demo", data contoh, dan pembersihan otomatis setelah 12 jam. (selesai)
-- 9e. Dokumentasi dan pembaruan server, lalu dibuka untuk umum.
+- 9e. Dokumentasi dan pembaruan server, lalu dibuka untuk umum. (selesai)
 
 ## Di luar lingkup versi 1
 
