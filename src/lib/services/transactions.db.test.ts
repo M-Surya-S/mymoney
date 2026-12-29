@@ -231,13 +231,26 @@ describe("createTransfer", () => {
     ).toMatchObject({ ok: false, field: "date" });
   });
 
-  it("menolak biaya admin kalau pos Biaya admin tidak ada", async () => {
+  it("membuat pos Biaya admin kalau belum ada, misalnya tanpa db:seed", async () => {
     await db.delete(categories).where(eq(categories.id, adminFee));
-    expect(await createTransfer(userId, { ...transfer(), fee: 2_500 }, { today: TODAY })).toMatchObject({
-      ok: false,
-      field: "fee",
-    });
-    expect(await allRows()).toHaveLength(0);
+    for (const fee of [2_500, 1_000]) {
+      expect(await createTransfer(userId, { ...transfer(), fee }, { today: TODAY })).toMatchObject({ ok: true });
+    }
+
+    const pos = await db.select().from(categories).where(eq(categories.slug, ADMIN_FEE_SLUG));
+    expect(pos).toMatchObject([{ userId, name: "Biaya admin", kind: "expense", archivedAt: null }]);
+    const fees = (await allRows()).filter((row) => row.parentId !== null);
+    expect(fees.map((row) => row.categoryId)).toEqual([pos[0].id, pos[0].id]);
+  });
+
+  it("memakai pos Biaya admin yang dibuat sendiri lewat Pengaturan, walaupun diarsipkan", async () => {
+    await db.delete(categories).where(eq(categories.id, adminFee));
+    const buatan = await insertCategory("Biaya admin", "expense", true);
+    expect(await createTransfer(userId, { ...transfer(), fee: 2_500 }, { today: TODAY })).toMatchObject({ ok: true });
+
+    const [pos] = await db.select().from(categories).where(eq(categories.id, buatan));
+    expect(pos).toMatchObject({ slug: ADMIN_FEE_SLUG, archivedAt: null });
+    expect((await allRows()).at(-1)).toMatchObject({ amount: 2_500, categoryId: buatan });
   });
 });
 
@@ -417,6 +430,13 @@ describe("updateTransfer", () => {
     await updateTransfer(userId, id, transfer(0), { today: TODAY });
     expect(await feeOf(id)).toBeNull();
     expect(await db.select().from(transactions)).toHaveLength(1);
+  });
+
+  it("biaya admin bisa ditambah walaupun pos Biaya admin belum ada", async () => {
+    await db.delete(categories).where(eq(categories.slug, ADMIN_FEE_SLUG));
+    const id = await create(0);
+    expect(await updateTransfer(userId, id, transfer(1_000), { today: TODAY })).toEqual({ ok: true, id });
+    expect(await feeOf(id)).toMatchObject({ amount: 1_000 });
   });
 
   it("diubah dari dua tab bersamaan: hasilnya salah satu isian, bukan campuran", async () => {
