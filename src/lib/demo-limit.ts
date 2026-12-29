@@ -11,7 +11,7 @@ const LIMITS = {
   transactions: { table: transactions, max: 500 },
 } as const;
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Error kalau menambah `adding` baris membuat demo ini melewati batasnya, atau
